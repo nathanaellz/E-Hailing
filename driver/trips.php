@@ -56,7 +56,7 @@ $block = driver_block_reason($d);
 $requests = (!$trip && !$block) ? driver_open_requests($d) : [];
 
 // Today's numbers for the side panel
-$s = db()->prepare("SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS earned, COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN fare END), 0) AS cash
+$s = db()->prepare("SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS earned, COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN fare - discount END), 0) AS cash
                     FROM rides WHERE driver_id = ? AND status = 'completed' AND completed_at >= CURDATE()");
 $s->execute([$d['id']]);
 $today = $s->fetch();
@@ -65,7 +65,8 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
 ?>
 
 <?php if ($trip): ?>
-    <?php $pickupPhase = $trip['status'] === 'accepted'; ?>
+    <?php $pickupPhase = $trip['status'] === 'accepted';
+          $collect = round((float)$trip['fare'] - (float)$trip['discount'], 2);   // what the passenger pays (promo is paid by Crab) ?>
     <?= trip_road($trip + ['driver_name' => $d['name'], 'plate_no' => $d['plate_no'], 'vehicle_color' => $d['vehicle_color'], 'vehicle_type' => $d['vehicle_type']], 'driver') ?>
     <script src="<?= e(asset('assets/js/trip-road.js')) ?>" defer></script>
     <script src="<?= e(asset('assets/js/emergency.js')) ?>" defer></script>
@@ -99,7 +100,7 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
                     <button class="btn btn-primary" name="action" value="start"><?= icon('flag', 16) ?> Start trip</button>
                     <button class="btn btn-ghost" name="action" value="release" data-confirm="Hand this trip back? Another driver will be found for the passenger.">Can't make it — hand back</button>
                 <?php else: ?>
-                    <button class="btn btn-primary" name="action" value="complete" data-confirm="<?= $trip['payment_method'] === 'cash' ? 'Complete the trip and collect ' . e(money($trip['fare'])) . ' in cash?' : 'Complete the trip? The passenger will be charged ' . e(money($trip['fare'])) . '.' ?>"><?= icon('check', 16) ?> Complete trip</button>
+                    <button class="btn btn-primary" name="action" value="complete" data-confirm="<?= $trip['payment_method'] === 'cash' ? 'Complete the trip and collect ' . e(money($collect)) . ' in cash?' : 'Complete the trip? The passenger will be charged ' . e(money($collect)) . '.' ?>"><?= icon('check', 16) ?> Complete trip</button>
                 <?php endif; ?>
             </form>
         </article>
@@ -107,9 +108,13 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
         <article class="card">
             <header class="card-head"><div><h2>Fare</h2><p class="muted">Trip #<?= (int)$trip['id'] ?> · <?= e(FARES[$trip['service_type']]['label']) ?></p></div></header>
             <p class="fare-big"><?= e(money($trip['fare'])) ?></p>
+            <?php if ((float)$trip['discount'] > 0): ?>
+                <p class="promo-note"><?= icon('tag', 14) ?> The passenger used promo <span class="promo-tag"><?= e($trip['voucher_code']) ?></span> (−<?= e(money($trip['discount'])) ?>), paid by Crab — you still earn the full fare.
+                    <?= $trip['payment_method'] === 'cash' ? 'Collect <strong>' . e(money($collect)) . '</strong> in cash.' : '' ?></p>
+            <?php endif; ?>
             <dl class="facts one-col">
                 <div><dt>Payment</dt><dd><?= e(PAYMENT_LABELS[$trip['payment_method']]) ?>
-                    <small class="muted block"><?= $trip['payment_method'] === 'cash' ? 'Collect cash from the passenger at the end.' : 'Charged automatically when you complete the trip — no cash needed.' ?></small></dd></div>
+                    <small class="muted block"><?= $trip['payment_method'] === 'cash' ? 'Collect ' . e(money($collect)) . ' cash from the passenger at the end.' : 'Charged automatically when you complete the trip — no cash needed.' ?></small></dd></div>
                 <div><dt>Distance</dt><dd><?= e(number_format((float)$trip['distance_km'], 1)) ?> km · about <?= trip_minutes((float)$trip['distance_km']) ?> min</dd></div>
             </dl>
         </article>

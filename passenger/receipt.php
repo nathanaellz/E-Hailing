@@ -20,6 +20,7 @@ $type = $r['service_type'] ?? 'car';
 $f = trip_fare($type, (float)$r['distance_km']);
 // Older trips may have been priced slightly differently; the stored fare is always what was paid.
 $adjust = round((float)$r['fare'] - $f['total'], 2);
+$paid = round((float)$r['fare'] - (float)$r['discount'], 2);   // after the promo voucher, if any
 
 passenger_header('Receipt', 'rides');
 ?>
@@ -37,7 +38,7 @@ passenger_header('Receipt', 'rides');
 
     <div class="receipt-total">
         <span class="muted"><?= $r['status'] === 'completed' ? 'Total paid' : 'Trip ' . e($r['status']) ?></span>
-        <strong><?= e(money($r['fare'])) ?></strong>
+        <strong><?= e(money($paid)) ?></strong>
         <?= payment_badge($pay) ?>
     </div>
 
@@ -50,7 +51,11 @@ passenger_header('Receipt', 'rides');
         <div><dt><?= e(FARES[$type]['label']) ?> · base fare</dt><dd><?= e(money($f['base'])) ?></dd></div>
         <div><dt>Distance <?= e(number_format((float)$r['distance_km'], 1)) ?> km × <?= e(money($f['per_km'])) ?></dt><dd><?= e(money($f['distance'])) ?></dd></div>
         <?php if (abs($adjust) >= 0.01): ?><div><dt>Rounding / adjustment</dt><dd><?= e(money($adjust)) ?></dd></div><?php endif; ?>
-        <div class="total"><dt>Total</dt><dd><?= e(money($r['fare'])) ?></dd></div>
+        <?php if ((float)$r['discount'] > 0): ?>
+            <div><dt>Trip fare</dt><dd><?= e(money($r['fare'])) ?></dd></div>
+            <div class="promo-line"><dt>Promo <span class="promo-tag"><?= e($r['voucher_code']) ?></span></dt><dd class="promo-minus">−<?= e(money($r['discount'])) ?></dd></div>
+        <?php endif; ?>
+        <div class="total"><dt>Total</dt><dd><?= e(money($paid)) ?></dd></div>
     </dl>
 
     <dl class="facts">

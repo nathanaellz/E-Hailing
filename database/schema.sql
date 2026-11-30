@@ -21,6 +21,7 @@ DROP TABLE IF EXISTS passenger_saved_places;
 DROP TABLE IF EXISTS driver_documents;
 DROP TABLE IF EXISTS driver_change_requests;
 DROP TABLE IF EXISTS rides;
+DROP TABLE IF EXISTS vouchers;
 DROP TABLE IF EXISTS drivers;
 DROP TABLE IF EXISTS passengers;
 DROP TABLE IF EXISTS admins;
@@ -111,6 +112,38 @@ CREATE TABLE drivers (
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------
+-- Promotional vouchers, created and managed by admins (admin/vouchers.php)
+--   discount_type: 'percent' (e.g. 20% off, optionally capped by max_discount)
+--                  'amount'  (e.g. RM 5 off)
+--   Available from starts_at until ends_at; admins can also pause one.
+--   A use = a trip booked with it that wasn't cancelled (cancelling gives it back).
+--   The discount is paid by Crab: the driver still earns the full fare.
+-- -------------------------------------------------------------
+CREATE TABLE vouchers (
+  id                   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  code                 VARCHAR(20)   NOT NULL,              -- what passengers type, e.g. WELCOME10
+  title                VARCHAR(80)   NOT NULL,              -- e.g. "10% off your first rides"
+  description          VARCHAR(255)  NULL,
+  discount_type        ENUM('percent','amount') NOT NULL,
+  discount_value       DECIMAL(8,2)  NOT NULL,              -- 20 = 20% or RM 20, depending on the type
+  max_discount         DECIMAL(8,2)  NULL,                  -- cap for percentage vouchers (NULL = no cap)
+  min_fare             DECIMAL(8,2)  NOT NULL DEFAULT 0,    -- only for trips costing at least this much
+  service_type         ENUM('car','premium','bike') NULL,   -- NULL = every ride type
+  starts_at            DATETIME      NOT NULL,
+  ends_at              DATETIME      NOT NULL,
+  usage_limit          INT UNSIGNED  NULL,                  -- total uses (NULL = unlimited)
+  per_passenger_limit  INT UNSIGNED  NOT NULL DEFAULT 1,
+  is_public            TINYINT(1)    NOT NULL DEFAULT 1,    -- listed under "Offers for you" when booking
+  is_active            TINYINT(1)    NOT NULL DEFAULT 1,    -- admins can pause a voucher
+  created_by           INT UNSIGNED  NULL,
+  created_at           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_voucher_admin FOREIGN KEY (created_by) REFERENCES admins(id) ON DELETE SET NULL,
+  UNIQUE KEY uq_voucher_code (code),
+  INDEX idx_voucher_window (is_active, starts_at, ends_at)
+) ENGINE=InnoDB;
+
+-- -------------------------------------------------------------
 -- Rides (bookings)
 -- -------------------------------------------------------------
 CREATE TABLE rides (
@@ -124,7 +157,10 @@ CREATE TABLE rides (
   dropoff_lat      DECIMAL(10,7) NULL,
   dropoff_lng      DECIMAL(10,7) NULL,
   distance_km      DECIMAL(6,2)  NOT NULL DEFAULT 0,
-  fare             DECIMAL(8,2)  NOT NULL DEFAULT 0,
+  fare             DECIMAL(8,2)  NOT NULL DEFAULT 0,     -- full fare (what the driver earns)
+  voucher_id       INT UNSIGNED  NULL,                   -- promo voucher used, if any
+  voucher_code     VARCHAR(20)   NULL,                   -- kept for receipts even if the voucher is deleted
+  discount         DECIMAL(8,2)  NOT NULL DEFAULT 0,     -- paid by Crab; the passenger pays fare - discount
   payment_method   ENUM('cash','card','wallet') NOT NULL DEFAULT 'cash',
   status           ENUM('requested','accepted','ongoing','completed','cancelled') NOT NULL DEFAULT 'requested',
   rating           TINYINT UNSIGNED NULL,
@@ -139,6 +175,7 @@ CREATE TABLE rides (
   cancelled_by     ENUM('passenger','driver','admin','system') NULL,
   CONSTRAINT fk_rides_passenger FOREIGN KEY (passenger_id) REFERENCES passengers(id) ON DELETE CASCADE,
   CONSTRAINT fk_rides_driver    FOREIGN KEY (driver_id)    REFERENCES drivers(id)    ON DELETE SET NULL,
+  CONSTRAINT fk_rides_voucher   FOREIGN KEY (voucher_id)   REFERENCES vouchers(id)   ON DELETE SET NULL,
   INDEX idx_rides_status (status),
   INDEX idx_rides_requested (requested_at),
   INDEX idx_rides_open (status, city, service_type)

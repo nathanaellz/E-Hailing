@@ -11,6 +11,7 @@
 
 require_once __DIR__ . '/locations.php';
 require_once __DIR__ . '/payments.php';
+require_once __DIR__ . '/vouchers.php';
 
 const REQUEST_TIMEOUT_MINUTES = 10;   // unaccepted requests are cancelled after this
 const PICKUP_NOTE_MAX = 120;
@@ -47,6 +48,7 @@ function passenger_live_ride(int $passengerId): ?array
 /**
  * Validate and create a booking. Returns [rideId|null, errors].
  * Nothing is charged now — card and wallet payments are taken when the trip ends.
+ * An optional promo voucher (voucher_code) lowers what the passenger pays; rides.fare stays the full fare.
  */
 function booking_create(array $passenger, array $in): array
 {
@@ -73,6 +75,17 @@ function booking_create(array $passenger, array $in): array
     $km = trip_distance_km($from[1], $from[2], $to[1], $to[2]);
     $fare = trip_fare($type, $km)['total'];
 
+    // Promo voucher (optional): checked here, and again with the voucher locked when the trip is saved
+    $code = strtoupper(preg_replace('/\s+/', '', (string)($in['voucher_code'] ?? '')));
+    $voucher = null;
+    $discount = 0.0;
+    if ($code !== '') {
+        $voucher = voucher_find_code($code);
+        if ($problem = voucher_problem($voucher, $pid, $type, $fare)) $errors['voucher_code'] = $problem;
+        else $discount = voucher_discount($voucher, $fare);
+    }
+    $payable = round($fare - $discount, 2);   // what the passenger pays
+
     $cardId = null;
     if ($method === 'card') {
         $card = find_card((int)($in['card_id'] ?? 0), $pid);
@@ -80,20 +93,29 @@ function booking_create(array $passenger, array $in): array
         elseif (card_expired($card)) $errors['payment_method'] = 'That card has expired. Choose another card.';
         else $cardId = (int)$card['id'];
     }
-    if ($method === 'wallet' && wallet_balance($pid) < $fare) {
-        $errors['payment_method'] = 'Your CrabPay balance (' . money(wallet_balance($pid)) . ') is less than the fare (' . money($fare) . '). Top up or choose another method.';
+    if ($method === 'wallet' && wallet_balance($pid) < $payable) {
+        $errors['payment_method'] = 'Your CrabPay balance (' . money(wallet_balance($pid)) . ') is less than the fare (' . money($payable) . '). Top up or choose another method.';
     }
     if ($errors) return [null, $errors];
 
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        if ($voucher) {
+            // Lock the voucher so two bookings can't both take its last use, then check it again
+            $pdo->prepare('SELECT id FROM vouchers WHERE id = ? FOR UPDATE')->execute([$voucher['id']]);
+            if ($problem = voucher_problem(voucher_find((int)$voucher['id']), $pid, $type, $fare)) {
+                $pdo->rollBack();
+                return [null, ['voucher_code' => $problem]];
+            }
+        }
         $pdo->prepare("INSERT INTO rides (passenger_id, pickup_address, dropoff_address, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng,
-                         distance_km, fare, payment_method, status, service_type, city, pickup_note)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?)")
-            ->execute([$pid, $pickup, $dropoff, $from[1], $from[2], $to[1], $to[2], $km, $fare, $method, $type, $from[0], $note === '' ? null : $note]);
+                         distance_km, fare, voucher_id, voucher_code, discount, payment_method, status, service_type, city, pickup_note)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?)")
+            ->execute([$pid, $pickup, $dropoff, $from[1], $from[2], $to[1], $to[2], $km, $fare,
+                       $voucher['id'] ?? null, $voucher['code'] ?? null, $discount, $method, $type, $from[0], $note === '' ? null : $note]);
         $rideId = (int)$pdo->lastInsertId();
-        payment_create($rideId, $pid, $method, $fare, $cardId);
+        payment_create($rideId, $pid, $method, $payable, $cardId);   // the passenger pays the discounted fare
         $pdo->commit();
         return [$rideId, []];
     } catch (Throwable $e) {

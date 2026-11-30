@@ -34,7 +34,7 @@ if ($P['unit'] === 'day') {
 /* ---------- Totals (this period vs the one before) ---------- */
 $sum = $pdo->prepare("
     SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS earned, COALESCE(SUM(distance_km), 0) AS km,
-           COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN fare END), 0) AS cash
+           COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN fare - discount END), 0) AS cash   -- cash in hand (promos are paid by Crab)
     FROM rides WHERE driver_id = ? AND status = 'completed' AND completed_at >= ? AND completed_at < ?
 ");
 $sum->execute([$id, $start, date('Y-m-d', strtotime('+1 day'))]);

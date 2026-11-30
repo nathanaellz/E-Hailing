@@ -106,7 +106,7 @@ passenger_header('Home', 'home');
                             <td class="ago"><?= e(time_ago($r['requested_at'])) ?></td>
                             <td class="route"><span><?= e($r['pickup_address']) ?></span><span class="muted">→ <?= e($r['dropoff_address']) ?></span></td>
                             <td><?= $r['driver_name'] ? e($r['driver_name']) . '<small class="muted block">' . e($r['plate_no']) . '</small>' : '<span class="muted">—</span>' ?></td>
-                            <td class="num"><?= e(money($r['fare'])) ?></td>
+                            <td class="num"><?= e(money((float)$r['fare'] - (float)$r['discount'])) ?></td>
                             <td><?= badge($r['status']) ?></td>
                         </tr>
                     <?php endforeach; ?>

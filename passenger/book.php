@@ -30,6 +30,16 @@ if (isset($_GET['poll'])) {
     exit;
 }
 
+// ?voucher=CODE — JSON check for the promo code box (the server checks it again when booking)
+if (isset($_GET['voucher'])) {
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    $vc = voucher_find_code((string)$_GET['voucher']);
+    $problem = voucher_problem($vc, $pid);
+    echo json_encode($problem ? ['ok' => false, 'error' => $problem] : ['ok' => true, 'voucher' => voucher_public($vc, $pid)]);
+    exit;
+}
+
 $errors = [];
 $v = [
     'pickup'         => '',
@@ -40,6 +50,7 @@ $v = [
     'service_type'   => 'car',
     'payment_method' => $p['preferred_payment'],
     'card_id'        => '',
+    'voucher_code'   => '',
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -86,6 +97,7 @@ if ($v['card_id'] === '' && $usableCards) $v['card_id'] = (string)$usableCards[0
 if ($v['payment_method'] === 'card' && !$usableCards) $v['payment_method'] = 'cash';
 $balance = wallet_balance($pid);
 $savedPlaces = saved_places($pid);   // quick destinations on the booking map
+$offers = $live ? [] : vouchers_for_passenger($pid);   // promo vouchers this passenger can use now
 
 // Just finished? Show the "you've arrived" summary for 30 minutes after the trip.
 $justDone = null;
@@ -161,9 +173,16 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
             <dl class="facts one-col">
                 <div><dt>Ride type</dt><dd><?= e(FARES[$live['service_type']]['label']) ?></dd></div>
                 <div><dt>Distance</dt><dd><?= e(number_format((float)$live['distance_km'], 1)) ?> km · about <?= trip_minutes((float)$live['distance_km']) ?> min</dd></div>
-                <div><dt>Fare</dt><dd class="fare-big"><?= e(money($live['fare'])) ?></dd></div>
+                <?php $livePay = round((float)$live['fare'] - (float)$live['discount'], 2); ?>
+                <?php if ((float)$live['discount'] > 0): ?>
+                    <div><dt>Fare</dt><dd><s class="muted"><?= e(money($live['fare'])) ?></s></dd></div>
+                    <div><dt>Promo <span class="promo-tag"><?= e($live['voucher_code']) ?></span></dt><dd class="promo-minus">−<?= e(money($live['discount'])) ?></dd></div>
+                    <div><dt>You pay</dt><dd class="fare-big"><?= e(money($livePay)) ?></dd></div>
+                <?php else: ?>
+                    <div><dt>Fare</dt><dd class="fare-big"><?= e(money($live['fare'])) ?></dd></div>
+                <?php endif; ?>
                 <div><dt>Payment</dt><dd><?= e($livePayment ? payment_method_label($livePayment) : PAYMENT_LABELS[$live['payment_method']]) ?>
-                    <small class="muted block"><?= $live['payment_method'] === 'cash' ? 'Pay your driver when you arrive.' : 'Charged automatically when the trip ends.' ?></small></dd></div>
+                    <small class="muted block"><?= $live['payment_method'] === 'cash' ? 'Pay your driver ' . e(money($livePay)) . ' when you arrive.' : 'Charged automatically when the trip ends.' ?></small></dd></div>
             </dl>
             <a class="link small" href="<?= e(url('passenger/messages.php?support=1&about=' . $live['id'])) ?>">Need help with this trip?</a>
         </article>
@@ -340,8 +359,34 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
                     <div><dt>Estimated time</dt><dd data-sum="time">—</dd></div>
                     <div><dt>Base fare</dt><dd data-sum="base">—</dd></div>
                     <div><dt>Distance charge</dt><dd data-sum="per_km">—</dd></div>
+                    <div class="promo-line" data-sum-row="discount" hidden><dt>Promo <span class="promo-tag" data-sum="code"></span></dt><dd class="promo-minus" data-sum="discount">—</dd></div>
                     <div class="total"><dt>Total</dt><dd data-sum="total">—</dd></div>
                 </dl>
+                <?php /* Promo code: offers list + type a code. booking.js shows the discount, the server re-checks it. */ ?>
+                <div class="promo" data-promo data-offers="<?= e(json_encode($offers)) ?>" data-check="<?= e(url('passenger/book.php?voucher=')) ?>">
+                    <label class="field<?= isset($errors['voucher_code']) ? ' has-error' : '' ?>" for="f_voucher">
+                        <span><?= icon('tag', 14) ?> Promo code <em class="optional">optional</em></span>
+                        <span class="promo-row">
+                            <input id="f_voucher" name="voucher_code" value="<?= e($v['voucher_code']) ?>" placeholder="Enter code" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" data-promo-input>
+                            <button type="button" class="btn btn-outline btn-sm" data-promo-apply>Apply</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-promo-remove hidden>Remove</button>
+                        </span>
+                        <small class="<?= isset($errors['voucher_code']) ? 'field-error' : 'promo-msg' ?>" data-promo-msg role="status" aria-live="polite"><?= e($errors['voucher_code'] ?? '') ?></small>
+                    </label>
+                    <?php if ($offers): ?>
+                        <p class="promo-offers-title">Offers for you</p>
+                        <ul class="promo-offers">
+                            <?php foreach ($offers as $o): ?>
+                                <li><button type="button" class="promo-offer" data-promo-offer="<?= e($o['code']) ?>" aria-pressed="false">
+                                    <span class="promo-offer-icon"><?= icon('tag', 16) ?></span>
+                                    <span class="promo-offer-text"><strong><?= e($o['label']) ?></strong><small><?= e($o['title']) ?></small>
+                                        <small class="muted"><span class="mono"><?= e($o['code']) ?></span><?= $o['conditions'] !== '' ? ' · ' . e($o['conditions']) : '' ?> · <?= e($o['ends']) ?></small></span>
+                                    <span class="promo-offer-use" data-promo-offer-state>Use</span>
+                                </button></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
                 <button class="btn btn-primary btn-block book-btn"<?= $p['status'] === 'suspended' ? ' disabled' : '' ?>><?= icon('rides', 18) ?> Book ride</button>
                 <p class="small muted center">You can cancel for free until your driver picks you up.</p>
             </article>
