@@ -68,7 +68,9 @@ admin_header('Edit ' . $d['name'], 'drivers');
             <header class="card-head"><h2>Personal &amp; contact</h2></header>
             <div class="form-grid">
                 <?= form_field('name', 'Full name', $v['name'], $errors, ['required' => true]) ?>
-                <?= form_field('ic_no', 'IC number', $v['ic_no'], $errors, ['required' => true, 'placeholder' => '900101-12-5678']) ?>
+                <?= form_field('ic_no', 'IC number', $v['ic_no'], $errors, ['required' => true, 'placeholder' => '900101-12-5678', 'attrs' => 'data-ic']) ?>
+                <?= form_field('date_of_birth', 'Date of birth', $v['date_of_birth'] ?? '', $errors, ['type' => 'date', 'required' => true, 'attrs' => 'max="' . date('Y-m-d', strtotime('-' . MIN_DRIVER_AGE . ' years')) . '" data-ic-dob', 'help' => 'Must match the IC number.']) ?>
+                <?= form_field('gender', 'Gender', $v['gender'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose…'] + DRIVER_GENDERS, 'attrs' => 'data-ic-gender']) ?>
                 <?= form_field('email', 'Email', $v['email'], $errors, ['type' => 'email', 'required' => true]) ?>
                 <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true]) ?>
                 <?= form_field('address', 'Home address', $v['address'], $errors, ['type' => 'textarea', 'class' => 'span-2']) ?>
@@ -116,5 +118,7 @@ admin_header('Edit ' . $d['name'], 'drivers');
         </article>
     </div>
 </form>
+
+<script src="<?= e(asset('assets/js/ic-autofill.js')) ?>" defer></script>
 
 <?php admin_footer(); ?>

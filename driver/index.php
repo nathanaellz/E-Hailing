@@ -49,6 +49,7 @@ if (!$d['profile_photo'])   $missing[] = ['profile photo', 'driver/profile.php']
 if (!$d['emergency_phone']) $missing[] = ['emergency contact', 'driver/profile.php'];
 if (!$d['address'])         $missing[] = ['home address', 'driver/profile.php'];
 if (!$d['license_expiry'] || !$d['vehicle_color'] || !$d['vehicle_year'] || !$d['ic_no']) $missing[] = ['licence & vehicle details', 'driver/vehicle.php'];
+if (!$d['date_of_birth'] || !$d['gender']) $missing[] = ['date of birth & gender', 'driver/profile.php'];
 
 driver_header('Home', 'home');
 ?>

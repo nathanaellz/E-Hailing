@@ -11,7 +11,7 @@ if (current_driver()) {
     redirect('driver/index.php');
 }
 
-$fields = array_merge(['name', 'ic_no', 'email', 'phone'], DRIVER_VEHICLE_FIELDS);
+$fields = array_merge(['name', 'ic_no', 'date_of_birth', 'gender', 'email', 'phone'], DRIVER_VEHICLE_FIELDS);
 $v = array_fill_keys($fields, '');
 $v['vehicle_type'] = 'car';
 $errors = [];
@@ -92,8 +92,10 @@ $heldDocs = $_SESSION['reg_docs'] ?? [];
                 <legend>About you</legend>
                 <div class="form-grid">
                     <?= form_field('name', 'Full name (as in MyKad)', $v['name'], $errors, ['required' => true, 'autocomplete' => 'name', 'class' => 'span-2']) ?>
-                    <?= form_field('ic_no', 'IC number (MyKad)', $v['ic_no'], $errors, ['required' => true, 'placeholder' => '900101-12-5678']) ?>
+                    <?= form_field('ic_no', 'IC number (MyKad)', $v['ic_no'], $errors, ['required' => true, 'placeholder' => '900101-12-5678', 'attrs' => 'data-ic']) ?>
                     <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true, 'placeholder' => '012-3456789', 'autocomplete' => 'tel']) ?>
+                    <?= form_field('date_of_birth', 'Date of birth', $v['date_of_birth'] ?? '', $errors, ['type' => 'date', 'required' => true, 'attrs' => 'max="' . date('Y-m-d', strtotime('-' . MIN_DRIVER_AGE . ' years')) . '" data-ic-dob', 'help' => 'Filled in from your IC number.']) ?>
+                    <?= form_field('gender', 'Gender', $v['gender'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose…'] + DRIVER_GENDERS, 'attrs' => 'data-ic-gender']) ?>
                     <?= form_field('email', 'Email', $v['email'], $errors, ['type' => 'email', 'required' => true, 'autocomplete' => 'email', 'class' => 'span-2']) ?>
                 </div>
             </fieldset>
@@ -150,5 +152,6 @@ $heldDocs = $_SESSION['reg_docs'] ?? [];
     </main>
 <script src="<?= e(asset('assets/js/admin.js')) ?>"></script>
 <script src="<?= e(asset('assets/js/documents.js')) ?>"></script>
+<script src="<?= e(asset('assets/js/ic-autofill.js')) ?>" defer></script>
 </body>
 </html>

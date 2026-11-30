@@ -90,6 +90,8 @@ CREATE TABLE drivers (
   password_hash   VARCHAR(255)  NOT NULL,
   profile_photo   VARCHAR(255)  NULL,          -- path relative to project root, e.g. uploads/drivers/ab12.jpg
   ic_no           VARCHAR(14)   NULL,          -- MyKad number, 900101-12-5678
+  date_of_birth   DATE          NULL,          -- must match the IC number's first 6 digits (YYMMDD)
+  gender          ENUM('male','female') NULL, -- must match the IC number's last digit (odd = male, even = female)
   address         VARCHAR(255)  NULL,
   emergency_name  VARCHAR(100)  NULL,
   emergency_phone VARCHAR(20)   NULL,

@@ -151,6 +151,8 @@ admin_header($d['name'], 'drivers');
             <header class="card-head"><h2>Personal details</h2></header>
             <dl class="facts">
                 <div><dt>IC number</dt><dd class="mono"><?= e($d['ic_no'] ?: '—') ?></dd></div>
+                <div><dt>Date of birth</dt><dd><?= $d['date_of_birth'] ? e(driver_field_display('date_of_birth', $d['date_of_birth'])) . ' <span class="muted">(' . driver_age($d['date_of_birth']) . ')</span>' : '—' ?></dd></div>
+                <div><dt>Gender</dt><dd><?= e(driver_field_display('gender', $d['gender'])) ?></dd></div>
                 <div><dt>Phone</dt><dd><?= e($d['phone']) ?></dd></div>
                 <div><dt>Email</dt><dd class="wrap"><?= e($d['email']) ?></dd></div>
                 <div><dt>Emergency contact</dt><dd><?= e($d['emergency_name'] ?: '—') ?><?= $d['emergency_phone'] ? '<small class="muted block">' . e($d['emergency_phone']) . '</small>' : '' ?></dd></div>

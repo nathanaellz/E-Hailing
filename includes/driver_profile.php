@@ -12,12 +12,16 @@
 require_once __DIR__ . '/validation.php';
 
 const VEHICLE_TYPES = ['car' => 'Crab Car', 'premium' => 'Crab Premium', 'bike' => 'Crab Bike'];
+const DRIVER_GENDERS = ['male' => 'Male', 'female' => 'Female'];
+
+/** Youngest age a driver can be. (Malaysia's e-hailing vehicle permit needs 21 — raise this to match.) */
+const MIN_DRIVER_AGE = 18;
 
 /** Fields a driver can update immediately. */
 const DRIVER_FREE_FIELDS = ['email', 'phone', 'address', 'emergency_name', 'emergency_phone'];
 
 /** Fields that need admin approval once the driver is approved. */
-const DRIVER_IDENTITY_FIELDS = ['name', 'ic_no'];
+const DRIVER_IDENTITY_FIELDS = ['name', 'ic_no', 'date_of_birth', 'gender'];   // keep ic_no before date_of_birth/gender (they're checked against it)
 const DRIVER_VEHICLE_FIELDS  = ['license_no', 'license_expiry', 'vehicle_type', 'vehicle_model', 'plate_no', 'vehicle_color', 'vehicle_year'];
 
 /** Max vehicle age in years (Malaysian e-hailing vehicles must be under 10 years old). */
@@ -31,7 +35,8 @@ function driver_review_fields(): array
 function driver_field_label(string $field): string
 {
     static $labels = [
-        'name' => 'Full name', 'ic_no' => 'IC number (MyKad)', 'email' => 'Email', 'phone' => 'Phone',
+        'name' => 'Full name', 'ic_no' => 'IC number (MyKad)', 'date_of_birth' => 'Date of birth', 'gender' => 'Gender',
+        'email' => 'Email', 'phone' => 'Phone',
         'address' => 'Home address', 'emergency_name' => 'Emergency contact', 'emergency_phone' => 'Emergency phone',
         'license_no' => 'Driving licence no.', 'license_expiry' => 'Licence expiry', 'vehicle_type' => 'Service type',
         'vehicle_model' => 'Vehicle make & model', 'plate_no' => 'Plate number', 'vehicle_color' => 'Colour',
@@ -47,6 +52,8 @@ function driver_field_display(string $field, $value): string
     switch ($field) {
         case 'vehicle_type':   return VEHICLE_TYPES[$value] ?? (string)$value;
         case 'license_expiry': return date('d M Y', strtotime($value));
+        case 'date_of_birth':  return date('d M Y', strtotime($value));
+        case 'gender':         return DRIVER_GENDERS[$value] ?? (string)$value;
         default:               return (string)$value;
     }
 }
@@ -65,6 +72,33 @@ function normalize_ic(string $raw): ?string
     $dd = (int)substr($d, 4, 2);
     if ($mm < 1 || $mm > 12 || $dd < 1 || $dd > 31) return null;
     return substr($d, 0, 6) . '-' . substr($d, 6, 2) . '-' . substr($d, 8);
+}
+
+/**
+ * Birth date written in a MyKad number (YYMMDD…), e.g. "900514-10-1283" → "1990-05-14".
+ * Years up to this year's two digits are 20xx, the rest 19xx. Null if it isn't a real date.
+ */
+function ic_birth_date(?string $ic): ?string
+{
+    $d = preg_replace('/\D/', '', (string)$ic);
+    if (strlen($d) !== 12) return null;
+    $yy = (int)substr($d, 0, 2);
+    $year = ($yy <= (int)date('y') ? 2000 : 1900) + $yy;
+    $mm = (int)substr($d, 2, 2);
+    $dd = (int)substr($d, 4, 2);
+    return checkdate($mm, $dd, $year) ? sprintf('%04d-%02d-%02d', $year, $mm, $dd) : null;
+}
+
+/** Gender written in a MyKad number: the last digit is odd for male, even for female. */
+function ic_gender(?string $ic): ?string
+{
+    $d = preg_replace('/\D/', '', (string)$ic);
+    return strlen($d) === 12 ? ((int)substr($d, -1) % 2 ? 'male' : 'female') : null;
+}
+
+function driver_age(?string $dob): ?int
+{
+    return $dob ? (new DateTime($dob))->diff(new DateTime('today'))->y : null;
 }
 
 /** "saa1234" → "SAA 1234", "vb 88 a" → "VB 88A" */
@@ -119,6 +153,24 @@ function validate_driver_input(array $input, array $fields, ?int $driverId = nul
                 $n = normalize_ic($v);
                 if ($n === null) $errors[$f] = 'Enter your 12-digit MyKad number, e.g. 900101-12-5678.';
                 else $v = $n;
+                break;
+
+            case 'date_of_birth':
+                $dt = DateTime::createFromFormat('!Y-m-d', $v);
+                $icDate = isset($clean['ic_no']) && !isset($errors['ic_no']) ? ic_birth_date($clean['ic_no']) : null;
+                if (!$dt || $dt->format('Y-m-d') !== $v) $errors[$f] = 'Enter your date of birth.';
+                elseif ($dt > new DateTime('-' . MIN_DRIVER_AGE . ' years')) $errors[$f] = 'Drivers must be at least ' . MIN_DRIVER_AGE . ' years old.';
+                elseif ($dt < new DateTime('-90 years')) $errors[$f] = 'Please check the year.';
+                elseif ($icDate && $dt->format('ymd') !== substr(preg_replace('/\D/', '', $clean['ic_no']), 0, 6)) {
+                    // MyKad starts with YYMMDD of the birth date
+                    $errors[$f] = 'This doesn\'t match your IC number, which says you were born on ' . date('j M Y', strtotime($icDate)) . '.';
+                }
+                break;
+
+            case 'gender':
+                $icGender = isset($clean['ic_no']) && !isset($errors['ic_no']) ? ic_gender($clean['ic_no']) : null;
+                if (!isset(DRIVER_GENDERS[$v])) $errors[$f] = 'Choose your gender.';
+                elseif ($icGender && $icGender !== $v) $errors[$f] = 'This doesn\'t match your IC number (its last digit is odd for male, even for female).';
                 break;
 
             case 'address':

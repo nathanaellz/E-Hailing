@@ -109,14 +109,16 @@ driver_header('Settings', 'settings');
                     <?= icon('clock', 16) ?>
                     <div>Waiting for approval:
                         <?php foreach ($pendingIdentity as $f => $val): ?>
-                            <span class="pending-chip"><?= e(driver_field_label($f)) ?>: <strong><?= e($val) ?></strong></span>
+                            <span class="pending-chip"><?= e(driver_field_label($f)) ?>: <strong><?= e(driver_field_display($f, $val)) ?></strong></span>
                         <?php endforeach; ?>
                     </div>
                 </div>
             <?php endif; ?>
             <div class="form-grid">
                 <?= form_field('name', 'Full name (as in MyKad)', $v['name'], $errors, ['required' => true, 'autocomplete' => 'name']) ?>
-                <?= form_field('ic_no', 'IC number (MyKad)', $v['ic_no'], $errors, ['required' => true, 'placeholder' => '900101-12-5678']) ?>
+                <?= form_field('ic_no', 'IC number (MyKad)', $v['ic_no'], $errors, ['required' => true, 'placeholder' => '900101-12-5678', 'attrs' => 'data-ic']) ?>
+                <?= form_field('date_of_birth', 'Date of birth', $v['date_of_birth'] ?? '', $errors, ['type' => 'date', 'required' => true, 'attrs' => 'max="' . date('Y-m-d', strtotime('-' . MIN_DRIVER_AGE . ' years')) . '" data-ic-dob', 'help' => 'Filled in from your IC number.']) ?>
+                <?= form_field('gender', 'Gender', $v['gender'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose…'] + DRIVER_GENDERS, 'attrs' => 'data-ic-gender']) ?>
             </div>
             <div class="form-actions">
                 <button class="btn btn-outline"><?= $needsReview ? 'Request change' : 'Save' ?></button>
@@ -146,5 +148,7 @@ driver_header('Settings', 'settings');
         </div>
     </form>
 </section>
+
+<script src="<?= e(asset('assets/js/ic-autofill.js')) ?>" defer></script>
 
 <?php driver_footer(); ?>
