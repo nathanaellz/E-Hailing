@@ -288,6 +288,25 @@ UNION ALL SELECT id, 'Home', 'No. 43, SS15, 47500 Subang Jaya', NULL FROM passen
 UNION ALL SELECT id, 'Home', 'No. 79, Puchong Jaya, 47100 Puchong', NULL FROM passengers WHERE email='deepa.menon@mail.com'
 UNION ALL SELECT id, 'Work', 'Mid Valley City, Lingkaran Syed Putra', 'Main lobby drop-off' FROM passengers WHERE email='deepa.menon@mail.com';
 
+-- Map coordinates for the saved places (one-tap destination when booking)
+UPDATE passenger_saved_places sp
+JOIN (          SELECT 'Menggatal' AS k, 6.0518 AS lat, 116.1487 AS lng
+      UNION ALL SELECT 'Imago Shopping Mall',          5.9700, 116.0667
+      UNION ALL SELECT 'Bangsar',                      3.1300, 101.6710
+      UNION ALL SELECT 'Taman Desa',                   3.1040, 101.6850
+      UNION ALL SELECT 'Tanjung Aru',                  5.9470, 116.0560
+      UNION ALL SELECT 'Universiti Malaysia Sabah',    6.0339, 116.1219
+      UNION ALL SELECT 'Menara KL',                    3.1528, 101.7038
+      UNION ALL SELECT 'Setapak',                      3.1960, 101.7180
+      UNION ALL SELECT 'Kota Kinabalu International Airport', 5.9372, 116.0515
+      UNION ALL SELECT 'Suria Sabah',                  5.9858, 116.0797
+      UNION ALL SELECT 'SS15',                         3.0770, 101.5887
+      UNION ALL SELECT 'Puchong Jaya',                 3.0270, 101.6180
+      UNION ALL SELECT 'Mid Valley',                   3.1176, 101.6774) c
+  ON sp.address LIKE CONCAT('%', c.k, '%')
+SET sp.lat = c.lat, sp.lng = c.lng
+WHERE sp.lat IS NULL;
+
 -- Keep each driver's overall rating consistent with the ratings passengers gave their trips
 UPDATE drivers SET rating = (SELECT ROUND(AVG(r.rating), 2) FROM rides r WHERE r.driver_id = drivers.id AND r.rating IS NOT NULL);
 

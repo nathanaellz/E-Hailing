@@ -4,6 +4,9 @@
  *  - When the map stops, the address under the pin is looked up (OpenStreetMap Nominatim).
  *  - "Set pick-up here" / "Set destination here" saves the point into hidden form fields.
  *  - Search: instant matches from Crab's place list + OpenStreetMap search on Enter / Search.
+ *  - "Use my current location": the browser's location (with permission) becomes the pick-up.
+ *  - Saved places (Home, Work …): one tap sets the destination. Places saved without map
+ *    coordinates are looked up by their address, and the pin is left for the passenger to check.
  *
  * The server re-checks everything (service area, same city, distance, fare).
  * If Leaflet can't load, the page keeps the plain list of places (the fallback).          */
@@ -51,6 +54,7 @@
         var err = root.querySelector('[data-pp-error="' + field + '"]');
         if (err && p) err.hidden = true;
         drawMarkers();
+        refreshChips();
         form.dispatchEvent(new Event('change', { bubbles: true }));   // updates the prices (booking.js)
     }
     function nearestPlace(lat, lng) {
@@ -86,7 +90,8 @@
         });
     }
 
-    function setActive(field, fly) {
+    // quiet: just switch which point the centre pin edits (the caller moves the map itself)
+    function setActive(field, fly, quiet) {
         active = field;
         root.querySelectorAll('[data-pp-tab]').forEach(function (b) {
             var on = b.getAttribute('data-pp-tab') === field;
@@ -96,6 +101,7 @@
         pin.className = 'pp-pin pp-pin-' + field;
         confirmBtn.textContent = 'Set ' + WORD[field] + ' here';
         drawMarkers();
+        if (quiet) return;
         var p = getPoint(field);
         if (fly && p) map.setView([p.lat, p.lng], Math.max(map.getZoom(), 16));
         else lookupCentre();
@@ -162,7 +168,7 @@
         var seq = ++lookupSeq;
         var wait = Math.max(500, 1100 - (Date.now() - lastRequest));   // at most ~1 request per second
         lookupTimer = setTimeout(function () {
-            lastRequest = Date.now();
+            lastRequest = Math.max(lastRequest, Date.now());
             var ctrl = window.AbortController ? new AbortController() : null;
             if (ctrl) setTimeout(function () { ctrl.abort(); }, 6000);
             fetch(NOMINATIM + '/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=en&lat=' + lat + '&lon=' + lng, ctrl ? { signal: ctrl.signal } : {})
@@ -291,6 +297,191 @@
         if (e.key === 'Enter') { e.preventDefault(); searchOnline(); }   // don't submit the booking form
         if (e.key === 'Escape') { box.hidden = true; }
     });
+
+    /* ---------- quick picks: current location → pick-up, saved places → destination ---------- */
+    var quick = $('[data-pp-quick]'), quickMsg = $('[data-pp-quick-msg]');
+    var locateBtn = $('[data-pp-locate]'), locateText = $('[data-pp-locate-text]');
+    var chips = root.querySelectorAll('[data-pp-saved]');
+    quick.hidden = false;
+
+    function say(text, tone) {
+        quickMsg.textContent = text || '';
+        quickMsg.hidden = !text;
+        quickMsg.className = 'pp-quick-msg small' + (tone ? ' is-' + tone : '');
+    }
+    function savedOf(chip) { return JSON.parse(chip.getAttribute('data-pp-saved')); }
+
+    // Saved places outside the service area can't be used; the one that is the current destination is highlighted
+    function refreshChips() {
+        if (!chips) return;
+        var dest = getPoint('dropoff');
+        chips.forEach(function (chip) {
+            var s = savedOf(chip), has = s.lat !== null && s.lng !== null;
+            var outside = has && !cityFor(s.lat, s.lng);
+            chip.disabled = outside;
+            if (outside) chip.title = s.address + ' — outside Crab’s service area';
+            var on = !!dest && dest.address === s.address.slice(0, 255) && (!has || km(dest.lat, dest.lng, s.lat, s.lng) < 0.05);
+            chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+    }
+
+    // Why a point can't be used for `field` (outside the service area, other city, same spot), or null
+    function pointProblem(field, lat, lng, name) {
+        var city = cityFor(lat, lng);
+        if (!city) return name + ' is outside Crab’s service areas — we operate in the Klang Valley and Kota Kinabalu.';
+        var otherField = field === 'pickup' ? 'dropoff' : 'pickup', other = getPoint(otherField);
+        if (!other) return null;
+        var otherCity = cityFor(other.lat, other.lng);
+        if (otherCity && otherCity !== city) {
+            return name + ' is in ' + CITIES[city] + ', but your ' + WORD[otherField] + ' is in ' + CITIES[otherCity] + '. Trips stay within one city.';
+        }
+        if (km(lat, lng, other.lat, other.lng) < 0.2) return name + ' is right next to your ' + WORD[otherField] + ' — choose somewhere further away.';
+        return null;
+    }
+
+    // Move the map (and so the centre pin) to a point. label: its known name (skips the address lookup).
+    function centreOn(lat, lng, label) {
+        pendingLabel = label || null;
+        var moved = false, onStart = function () { moved = true; };
+        map.once('movestart', onStart);
+        map.setView([lat, lng], 17);
+        if (!moved) { map.off('movestart', onStart); lookupCentre(); }
+    }
+
+    // Use a point for `field` — like pressing "Set … here", then carry on with whatever is still missing.
+    // check: keep the pin on this point so the passenger can drag it to the exact spot.
+    function usePoint(field, p, check) {
+        setPoint(field, p);
+        if (field === 'pickup' && !getPoint('dropoff') && !check) {
+            setActive('dropoff', false, true);       // next: the destination, starting from here
+            centreOn(p.lat, p.lng, null);
+        } else if (field === 'dropoff' && !getPoint('pickup') && !check) {
+            setActive('pickup', false);              // next: the pick-up (the destination shows as a marker)
+        } else {
+            setActive(field, false, true);
+            centreOn(p.lat, p.lng, p.address);
+        }
+    }
+
+    // Address of a point (cached, polite: shares the 1 request/second limit with the rest of the map)
+    function nominatim(path) {
+        var wait = Math.max(0, lastRequest + 1100 - Date.now());
+        lastRequest = Date.now() + wait;             // reserve the slot
+        return new Promise(function (resolve) {
+            setTimeout(function () {
+                var ctrl = window.AbortController ? new AbortController() : null;
+                if (ctrl) setTimeout(function () { ctrl.abort(); }, 8000);
+                fetch(NOMINATIM + path, ctrl ? { signal: ctrl.signal } : {})
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(resolve)
+                    .catch(function () { resolve(null); });
+            }, wait);
+        });
+    }
+    function addressOf(lat, lng) {
+        var key = lat.toFixed(4) + ',' + lng.toFixed(4);
+        if (cache[key]) return Promise.resolve(cache[key]);
+        return nominatim('/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=en&lat=' + lat + '&lon=' + lng)
+            .then(function (r) {
+                var label = r && !r.error ? labelFrom(r) : '';
+                if (label) cache[key] = label;
+                return label || null;
+            });
+    }
+
+    /* Current location → pick-up */
+    function locateDone() {
+        locateBtn.disabled = false;
+        locateBtn.classList.remove('is-busy');
+        locateText.textContent = 'Use my current location';
+    }
+    locateBtn.addEventListener('click', function () {
+        if (!navigator.geolocation) { say('Your browser can’t share your location. Set your pick-up on the map instead.', 'bad'); return; }
+        if (window.isSecureContext === false) {
+            say('Your browser only shares your location on a secure (https) page. Set your pick-up on the map instead.', 'bad');
+            return;
+        }
+        locateBtn.disabled = true;
+        locateBtn.classList.add('is-busy');
+        locateText.textContent = 'Finding you…';
+        say('');
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            locateDone();
+            var lat = pos.coords.latitude, lng = pos.coords.longitude, acc = Math.round(pos.coords.accuracy || 0);
+            var problem = pointProblem('pickup', lat, lng, 'Your current location');
+            if (problem) { say(problem, 'bad'); return; }
+            var near = nearestPlace(lat, lng);
+            var rough = acc > 150;                   // not precise (e.g. a laptop on Wi-Fi): let them fine-tune the pin
+            var lookup = addressOf(lat, lng);        // ask first, so the map's own lookup waits its turn
+            usePoint('pickup', { lat: lat, lng: lng, address: near ? 'Near ' + near : 'My current location' }, rough);
+            say(rough
+                ? 'Pick-up set to your location, accurate to about ' + (acc >= 1000 ? (acc / 1000).toFixed(1) + ' km' : acc + ' m') + '. Drag the map to the exact spot and press “Set pick-up here” if it’s off.'
+                : 'Pick-up set to your current location ✓', rough ? 'info' : 'ok');
+            // Put the real street address on the pick-up once it is known (if the passenger hasn't moved it since)
+            lookup.then(function (label) {
+                var now = getPoint('pickup');
+                if (label && now && Math.abs(now.lat - lat) < 1e-6 && Math.abs(now.lng - lng) < 1e-6) {
+                    setPoint('pickup', { lat: lat, lng: lng, address: label.slice(0, 255) });
+                    if (active === 'pickup' && current && km(current.lat, current.lng, lat, lng) < 0.01) { current.address = label; showCurrent(); }
+                }
+            });
+        }, function (err) {
+            locateDone();
+            say(err.code === 1 ? 'Location access is blocked. Allow it for this site in your browser’s address bar, or set your pick-up on the map.'
+                : err.code === 3 ? 'Finding your location took too long. Try again, or set your pick-up on the map.'
+                : 'Your location isn’t available right now. Set your pick-up on the map instead.', 'bad');
+        }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+    });
+
+    /* Saved places → destination */
+    function useSaved(s, lat, lng, approximate) {
+        var problem = pointProblem('dropoff', lat, lng, s.label);
+        if (problem) { say(problem, 'bad'); return; }
+        usePoint('dropoff', { lat: lat, lng: lng, address: s.address.slice(0, 255) }, approximate);
+        say(approximate
+            ? 'Destination set to ' + s.label + '. We found it from the address — check the pin and drag the map if it’s not quite right.'
+            : 'Destination set to ' + s.label + ' ✓' + (getPoint('pickup') ? '' : ' Now set your pick-up.'), approximate ? 'info' : 'ok');
+    }
+    // A saved place without map coordinates: find its address on the map (house numbers usually aren't on the map)
+    function findAddress(address) {
+        var short = address.replace(/^\s*(no\.?|lot|unit|house|blk|block)\s*[\w\-\/]+\s*,\s*/i, '');
+        var tries = [short, short.replace(/\b\d{5}\b\s*/g, '')].filter(function (t, i, a) { return t && a.indexOf(t) === i; });
+        return tries.reduce(function (prev, term) {
+            return prev.then(function (hit) {
+                if (hit) return hit;
+                return nominatim('/search?format=jsonv2&accept-language=en&countrycodes=my&limit=5&q=' + encodeURIComponent(term))
+                    .then(function (rows) {
+                        var found = null;
+                        (rows || []).some(function (r) {
+                            var lat = parseFloat(r.lat), lng = parseFloat(r.lon);
+                            if (cityFor(lat, lng)) { found = { lat: lat, lng: lng }; return true; }
+                            return false;
+                        });
+                        return found;
+                    });
+            });
+        }, Promise.resolve(null)).then(function (hit) { return { hit: hit, term: short }; });
+    }
+    chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+            var s = savedOf(chip);
+            if (s.lat !== null && s.lng !== null) { useSaved(s, s.lat, s.lng, false); return; }
+            chip.disabled = true;
+            chip.classList.add('is-busy');
+            say('Finding “' + s.label + '” on the map…', 'info');
+            findAddress(s.address).then(function (r) {
+                chip.disabled = false;
+                chip.classList.remove('is-busy');
+                if (r.hit) { useSaved(s, r.hit.lat, r.hit.lng, true); return; }
+                say('We couldn’t pin “' + s.label + '” from its address. Pick it from the search results, or drag the map.', 'bad');
+                setActive('dropoff', false, true);
+                box.hidden = false;
+                q.value = r.term;
+                searchOnline();
+            });
+        });
+    });
+    refreshChips();
 
     /* ---------- don't submit without both points ---------- */
     form.addEventListener('submit', function (e) {

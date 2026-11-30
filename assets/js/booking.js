@@ -138,10 +138,22 @@
             fetch(live.getAttribute('data-poll'), { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (d) {
-                    if (d && (d.status !== status || String(d.driver) !== driver)) location.reload();
+                    if (!d || (d.status === status && String(d.driver) === driver)) return;
+                    // The driver pressed Start trip / Complete trip: let the trip road show 100% first
+                    var road = document.querySelector('[data-trip-road]');
+                    // (d.last is the trip on this page — after "Complete trip" there's no live trip any more)
+                    var reached = (status === 'accepted' && (d.last === 'ongoing' || d.last === 'completed')) ||
+                                  (status === 'ongoing' && d.last === 'completed');
+                    if (road && reached) {
+                        road.dispatchEvent(new CustomEvent('crab:road-finish'));
+                        setTimeout(function () { location.reload(); }, 1600);
+                    } else {
+                        location.reload();
+                    }
+                    return true;
                 })
                 .catch(function () {})
-                .then(function () { setTimeout(check, document.hidden ? 15000 : 4000); });
+                .then(function (reloading) { if (!reloading) setTimeout(check, document.hidden ? 15000 : 4000); });
         };
         setTimeout(check, 4000);
     }

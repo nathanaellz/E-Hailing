@@ -4,18 +4,20 @@
  *
  * This is NOT live GPS tracking: it's a loading bar drawn as a real street seen from above —
  * asphalt, lane markings, kerbs, pavements, trees and street lamps. The driver's car drives
- * along the left lane (Malaysia drives on the left) and a red route line fills in behind it,
- * always finishing within TRIP_ROAD_SECONDS seconds, whatever the real distance.
+ * along the left lane (Malaysia drives on the left) and a red route line fills in behind it.
+ * Each run takes TRIP_ROAD_SECONDS seconds whatever the real distance, and it LOOPS (0 → 99%)
+ * while that part of the trip is still in progress. It only shows 100% once the driver presses
+ * “Start trip” (reached the pick-up) or “Complete trip” (reached the destination).
  *   - accepted : the car drives from where the driver started to the pick-up bay
  *   - ongoing  : the car drives from the pick-up bay to the drop-off bay
  * The card also holds the Emergency button (includes/emergency.php). While an emergency is
- * open, the car's hazard lights flash and an ambulance drives up behind it.
+ * open, the car stops where it is, its hazard lights flash and an ambulance drives up behind it.
  * The animation is done by assets/js/trip-road.js, the emergency by assets/js/emergency.js.
  */
 
 require_once __DIR__ . '/emergency.php';
 
-const TRIP_ROAD_SECONDS = 5;          // the animation never takes longer than this
+const TRIP_ROAD_SECONDS = 5;          // one run of the loop never takes longer than this
 const TRIP_ROAD_PICKUP_AT = 0.32;     // where the pick-up bay sits along the road (0 = start, 1 = end)
 const TRIP_ROAD_START_X = 70;         // road drawing: x of the start and the end of the route,
 const TRIP_ROAD_END_X = 930;          // and y of the middle of the lane the car drives in
@@ -117,11 +119,11 @@ function trip_road(array $ride, string $viewer): string
 
     if ($viewer === 'driver') {
         $title = $toPickup ? 'Heading to the pick-up point' : 'Heading to the destination';
-        $done  = $toPickup ? 'You\'ve reached the pick-up point — press “Start trip” once the passenger is in.' : 'You\'ve reached the destination — press “Complete trip”.';
-        $going = $toPickup ? 'Driving to the pick-up point…' : 'Driving to the destination…';
+        $done  = $toPickup ? 'At the pick-up point — starting the trip…' : 'At the destination — completing the trip…';
+        $going = $toPickup ? 'Driving to the pick-up point… press “Start trip” once the passenger is in.' : 'Driving to the destination… press “Complete trip” when you arrive.';
     } else {
         $title = $toPickup ? 'Your driver is on the way' : 'On the way to your destination';
-        $done  = $toPickup ? 'Your driver is arriving at the pick-up point.' : 'Arriving at your destination.';
+        $done  = $toPickup ? 'Your driver has arrived at the pick-up point.' : 'You\'ve arrived at your destination.';
         $going = $toPickup ? 'Your driver is heading to you…' : 'Heading to your destination…';
     }
 
@@ -219,6 +221,7 @@ function trip_road(array $ride, string $viewer): string
         . ' data-start-x="' . $sx . '" data-end-x="' . $ex . '" data-lane-y="' . $Y . '"'
         . ' data-duration="' . (TRIP_ROAD_SECONDS * 1000) . '"'
         . ' data-done-text="' . e($done) . '"'
+        . ' data-stopped-text="Stopped — help has been called."'
         . emergency_attrs($ride, $viewer, $sos) . '>'
         . '<header class="card-head"><div><h2>' . e($title) . '</h2>'
         . '<p class="muted">Trip #' . (int)$ride['id'] . ' · ' . e(number_format((float)$ride['distance_km'], 1)) . ' km · progress shown for illustration, not live GPS</p></div>'
@@ -232,7 +235,6 @@ function trip_road(array $ride, string $viewer): string
         . '</div>'
         . '<p class="road-status" data-road-status role="status" aria-live="polite">' . e($going) . '</p>'
         . '<div class="sr-only" role="progressbar" aria-label="Trip progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-road-aria></div>'
-        . '<noscript><p class="small muted">' . e($done) . '</p></noscript>'
         . emergency_dialog($ride)
         . '</article>';
 }

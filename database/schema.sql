@@ -69,6 +69,8 @@ CREATE TABLE passenger_saved_places (
   passenger_id  INT UNSIGNED  NOT NULL,
   label         VARCHAR(40)   NOT NULL,       -- 'Home', 'Work' or a custom name
   address       VARCHAR(255)  NOT NULL,
+  lat           DECIMAL(10,7) NULL,           -- map point, so it can be the destination in one tap when booking
+  lng           DECIMAL(10,7) NULL,           -- (NULL: the booking page looks the address up instead)
   note          VARCHAR(120)  NULL,           -- e.g. "Lobby B, guard house"
   created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_places_passenger FOREIGN KEY (passenger_id) REFERENCES passengers(id) ON DELETE CASCADE,

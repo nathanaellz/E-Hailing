@@ -19,7 +19,14 @@ $live = passenger_live_ride($pid);
 if (isset($_GET['poll'])) {
     header('Content-Type: application/json');
     header('Cache-Control: no-store');
-    echo json_encode(['status' => $live['status'] ?? 'none', 'driver' => (int)($live['driver_id'] ?? 0), 'ride' => (int)($live['id'] ?? 0)]);
+    // last = what happened to the trip shown on the page (e.g. "completed"), so its trip road can show 100% before reloading
+    $last = null;
+    if ($rideId = (int)($_GET['ride'] ?? 0)) {
+        $s = db()->prepare('SELECT status FROM rides WHERE id = ? AND passenger_id = ?');
+        $s->execute([$rideId, $pid]);
+        $last = $s->fetchColumn() ?: null;
+    }
+    echo json_encode(['status' => $live['status'] ?? 'none', 'driver' => (int)($live['driver_id'] ?? 0), 'ride' => (int)($live['id'] ?? 0), 'last' => $last]);
     exit;
 }
 
@@ -78,6 +85,7 @@ $usableCards = array_values(array_filter($cards, fn($c) => !card_expired($c)));
 if ($v['card_id'] === '' && $usableCards) $v['card_id'] = (string)$usableCards[0]['id'];
 if ($v['payment_method'] === 'card' && !$usableCards) $v['payment_method'] = 'cash';
 $balance = wallet_balance($pid);
+$savedPlaces = saved_places($pid);   // quick destinations on the booking map
 
 // Just finished? Show the "you've arrived" summary for 30 minutes after the trip.
 $justDone = null;
@@ -111,7 +119,7 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
     ][$live['status']];
     ?>
     <?php if ($live['driver_id']): ?><?= trip_road($live, 'passenger') ?><?php endif; ?>
-    <section class="grid-main" data-live-trip data-poll="<?= e(url('passenger/book.php?poll=1')) ?>" data-status="<?= e($live['status']) ?>" data-driver="<?= (int)$live['driver_id'] ?>">
+    <section class="grid-main" data-live-trip data-poll="<?= e(url('passenger/book.php?poll=1&ride=' . $live['id'])) ?>" data-status="<?= e($live['status']) ?>" data-driver="<?= (int)$live['driver_id'] ?>">
         <article class="card trip-live">
             <ol class="stepper" aria-label="Trip progress">
                 <?php foreach ($steps as $key => $label): $i = array_search($key, $order, true); ?>
@@ -210,6 +218,26 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
                             <small class="field-error" data-pp-error="<?= $field ?>"<?= isset($errors[$field]) ? '' : ' hidden' ?>><?= e($errors[$field] ?? '') ?></small>
                         <?php endforeach; ?>
                         <button type="button" class="icon-btn pp-swap" data-pp-swap title="Swap pick-up and destination" aria-label="Swap pick-up and destination"><?= icon('arrow', 16) ?></button>
+                    </div>
+
+                    <?php /* Quick picks (shown by map-picker.js): current location → pick-up, saved places → destination */ ?>
+                    <div class="pp-quick" data-pp-quick hidden>
+                        <div class="pp-quick-row">
+                            <span class="pp-quick-label"><span class="dot start inline"></span> Pick-up</span>
+                            <button type="button" class="pp-chip pp-locate" data-pp-locate><?= icon('locate', 15) ?> <span data-pp-locate-text>Use my current location</span></button>
+                        </div>
+                        <div class="pp-quick-row">
+                            <span class="pp-quick-label"><span class="dot end inline"></span> Go to</span>
+                            <?php foreach ($savedPlaces as $sp): ?>
+                                <button type="button" class="pp-chip" aria-pressed="false" title="<?= e($sp['address']) ?>"
+                                        data-pp-saved="<?= e(json_encode(['label' => $sp['label'], 'address' => $sp['address'],
+                                            'lat' => $sp['lat'] !== null ? (float)$sp['lat'] : null, 'lng' => $sp['lng'] !== null ? (float)$sp['lng'] : null])) ?>">
+                                    <?= icon($sp['label'] === 'Home' ? 'home' : ($sp['label'] === 'Work' ? 'work' : 'star'), 15) ?> <span><?= e($sp['label']) ?></span>
+                                </button>
+                            <?php endforeach; ?>
+                            <a class="link small" href="<?= e(url('passenger/places.php')) ?>"><?= $savedPlaces ? 'Manage' : 'Save your Home, Work and favourite places' ?></a>
+                        </div>
+                        <p class="pp-quick-msg small" data-pp-quick-msg role="status" aria-live="polite" hidden></p>
                     </div>
 
                     <div class="pp-map-wrap" data-pp-mapwrap hidden>

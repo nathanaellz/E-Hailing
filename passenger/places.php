@@ -39,8 +39,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $editId = $placeId;
         if (!$errors) {
             if ($placeId) {
-                $pdo->prepare('UPDATE passenger_saved_places SET label = ?, address = ?, note = ? WHERE id = ? AND passenger_id = ?')
-                    ->execute([$clean['label'], $clean['address'], $clean['note'], $placeId, $p['id']]);
+                // A new address makes the old map point wrong: clear it (the booking page then looks the address up).
+                // lat/lng come first so they still compare against the old address.
+                $pdo->prepare('UPDATE passenger_saved_places SET lat = IF(address <=> ?, lat, NULL), lng = IF(address <=> ?, lng, NULL),
+                                label = ?, address = ?, note = ? WHERE id = ? AND passenger_id = ?')
+                    ->execute([$clean['address'], $clean['address'], $clean['label'], $clean['address'], $clean['note'], $placeId, $p['id']]);
                 flash('success', "\"{$clean['label']}\" updated.");
             } else {
                 $pdo->prepare('INSERT INTO passenger_saved_places (passenger_id, label, address, note) VALUES (?, ?, ?, ?)')
