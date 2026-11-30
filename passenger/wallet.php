@@ -6,43 +6,38 @@
 require __DIR__ . '/../includes/passenger_auth.php';
 require __DIR__ . '/../includes/passenger_layout.php';
 require __DIR__ . '/../includes/payments.php';
+require __DIR__ . '/../includes/topups.php';
 $p = require_passenger();
 $pid = (int)$p['id'];
 $pdo = db();
 
 $errors = [];
 $cardForm = ['holder_name' => $p['name'], 'card_number' => '', 'expiry' => ''];
-$topup = ['amount' => '50', 'source' => 'fpx'];
+$firstCard = array_values(array_filter(passenger_cards($pid), fn($c) => !card_expired($c)))[0] ?? null;
+$topup = ['amount' => '50', 'method' => 'fpx', 'bank' => '', 'account_no' => '', 'ewallet' => 'tng',
+          'wallet_phone' => (string)($p['phone'] ?? ''), 'card_id' => $firstCard ? (string)$firstCard['id'] : ''];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'topup') {
-        // A typed amount wins over the quick-amount buttons.
         $custom = trim((string)($_POST['amount_custom'] ?? ''));
-        $topup = ['amount' => $custom !== '' ? $custom : trim((string)($_POST['amount'] ?? '')), 'source' => (string)($_POST['source'] ?? '')];
-        $amount = is_numeric($topup['amount']) ? round((float)$topup['amount'], 2) : 0;
-        $source = null;
-        if ($amount < WALLET_TOPUP_MIN || $amount > WALLET_TOPUP_MAX) {
-            $errors['amount_custom'] = 'Top up between ' . money(WALLET_TOPUP_MIN) . ' and ' . money(WALLET_TOPUP_MAX) . '.';
-        }
-        if ($topup['source'] === 'fpx') {
-            $source = 'online banking (FPX)';
-        } elseif (ctype_digit($topup['source']) && ($c = find_card((int)$topup['source'], $pid)) && !card_expired($c)) {
-            $source = card_label($c);
-        } else {
-            $errors['source'] = 'Choose how to pay for the top-up.';
-        }
+        $topup = [
+            'amount'       => $custom !== '' ? $custom : trim((string)($_POST['amount'] ?? '')),
+            'method'       => (string)($_POST['method'] ?? ''),
+            'bank'         => (string)($_POST['bank'] ?? ''),
+            'account_no'   => trim((string)($_POST['account_no'] ?? '')),
+            'ewallet'      => (string)($_POST['ewallet'] ?? ''),
+            'wallet_phone' => trim((string)($_POST['wallet_phone'] ?? '')),
+            'card_id'      => (string)($_POST['card_id'] ?? ''),
+        ];
+        [$clean, $errors] = topup_validate($_POST, $pid);
         if (!$errors) {
-            $pdo->beginTransaction();
-            wallet_apply($pid, $amount, 'topup', 'Top-up via ' . $source);
-            $pdo->commit();
-            flash('success', money($amount) . ' added to your CrabPay wallet.');
-            redirect('passenger/wallet.php');
+            // Off to the (simulated) secure payment page to confirm it
+            redirect('passenger/topup.php?ref=' . topup_start($pid, $clean));
         }
     }
-
     if ($action === 'add_card') {
         $cardForm = array_merge($cardForm, array_intersect_key($_POST, $cardForm));
         $cardForm['card_number'] = '';   // never echo a card number back into the page
@@ -88,6 +83,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $balance = wallet_balance($pid);
 $cards = passenger_cards($pid);
 $history = wallet_history($pid, 30);
+$pendingTopup = topup_pending($pid);   // an unfinished payment the passenger can go back to
+$usableCards = array_values(array_filter($cards, fn($c) => !card_expired($c)));
 $s = $pdo->prepare("SELECT COALESCE(SUM(CASE WHEN type = 'topup' THEN amount END), 0) AS topped, COALESCE(-SUM(CASE WHEN type = 'ride' THEN amount END), 0) AS spent
                     FROM wallet_transactions WHERE passenger_id = ? AND created_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')");
 $s->execute([$pid]);
@@ -106,7 +103,16 @@ passenger_header('Wallet', 'wallet');
             </div>
         </article>
 
-        <form class="card" method="post" novalidate>
+        <?php if ($pendingTopup): ?>
+            <div class="topup-pending">
+                <?= icon('clock', 18) ?>
+                <div><strong>Unfinished top-up of <?= e(money($pendingTopup['amount'])) ?></strong>
+                    <small class="muted">via <?= e($pendingTopup['provider']) ?> · Ref <?= e($pendingTopup['reference']) ?> · expires in <?= (int)ceil($pendingTopup['seconds_left'] / 60) ?> min</small></div>
+                <a class="btn btn-sm btn-primary" href="<?= e(url('passenger/topup.php?ref=' . $pendingTopup['reference'])) ?>">Continue</a>
+            </div>
+        <?php endif; ?>
+
+        <form class="card topup-form" method="post" novalidate autocomplete="off" data-topup-form>
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="topup">
             <header class="card-head"><div><h2>Top up</h2><p class="muted">Use your balance to pay for trips — no cash needed</p></div></header>
@@ -115,18 +121,70 @@ passenger_header('Wallet', 'wallet');
                     <label class="chip"><input type="radio" name="amount" value="<?= $a ?>"<?= $topup['amount'] === (string)$a ? ' checked' : '' ?>><span>RM <?= $a ?></span></label>
                 <?php endforeach; ?>
             </div>
-            <?= form_field('amount_custom', 'Or enter an amount (RM)',in_array($topup['amount'], ['10', '20', '50', '100'], true) ? '' : $topup['amount'], $errors, ['type' => 'number', 'attrs' => 'min="' . WALLET_TOPUP_MIN . '" max="' . WALLET_TOPUP_MAX . '" step="0.01" data-custom-amount', 'placeholder' => WALLET_TOPUP_MIN . ' – ' . WALLET_TOPUP_MAX, 'class' => 'custom-amount']) ?>
-            <label class="field<?= isset($errors['source']) ? ' has-error' : '' ?>">
-                <span>Pay with</span>
-                <select name="source">
-                    <option value="fpx"<?= $topup['source'] === 'fpx' ? ' selected' : '' ?>>Online banking (FPX)</option>
-                    <?php foreach ($cards as $c): if (card_expired($c)) continue; ?>
-                        <option value="<?= (int)$c['id'] ?>"<?= $topup['source'] === (string)$c['id'] ? ' selected' : '' ?>><?= e(card_label($c)) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?php if (isset($errors['source'])): ?><small class="field-error"><?= e($errors['source']) ?></small><?php endif; ?>
-            </label>
-            <div class="form-actions"><button class="btn btn-primary">Top up</button></div>
+            <?= form_field('amount_custom', 'Or enter an amount (RM)', in_array($topup['amount'], ['10', '20', '50', '100'], true) ? '' : $topup['amount'], $errors, ['type' => 'number', 'attrs' => 'min="' . WALLET_TOPUP_MIN . '" max="' . WALLET_TOPUP_MAX . '" step="0.01" data-custom-amount', 'placeholder' => WALLET_TOPUP_MIN . ' – ' . WALLET_TOPUP_MAX, 'class' => 'custom-amount']) ?>
+
+            <fieldset class="topup-methods">
+                <legend>Pay with</legend>
+                <div class="pay-options<?= isset($errors['method']) ? ' has-error' : '' ?>">
+                    <label class="pay-option">
+                        <input type="radio" name="method" value="fpx" data-topup-method<?= $topup['method'] === 'fpx' ? ' checked' : '' ?>>
+                        <span><?= icon('bank', 18) ?> <strong>Online banking (FPX)</strong><small class="muted">Pay straight from your bank account</small></span>
+                    </label>
+                    <label class="pay-option">
+                        <input type="radio" name="method" value="ewallet" data-topup-method<?= $topup['method'] === 'ewallet' ? ' checked' : '' ?>>
+                        <span><?= icon('wallet', 18) ?> <strong>E-wallet</strong><small class="muted"><?= e(implode(', ', EWALLETS)) ?></small></span>
+                    </label>
+                    <label class="pay-option<?= $usableCards ? '' : ' disabled' ?>">
+                        <input type="radio" name="method" value="card" data-topup-method<?= $topup['method'] === 'card' ? ' checked' : '' ?><?= $usableCards ? '' : ' disabled' ?>>
+                        <span><?= icon('id', 18) ?> <strong>Card</strong><small class="muted"><?= $usableCards ? 'Visa, Mastercard or Amex you\'ve saved' : 'No card saved — add one below' ?></small></span>
+                    </label>
+                </div>
+                <?php if (isset($errors['method'])): ?><small class="field-error"><?= e($errors['method']) ?></small><?php endif; ?>
+            </fieldset>
+
+            <div class="topup-panel" data-topup-panel="fpx">
+                <div class="form-grid">
+                    <label class="field<?= isset($errors['bank']) ? ' has-error' : '' ?>">
+                        <span>Bank</span>
+                        <select name="bank">
+                            <option value="">Choose your bank</option>
+                            <?php foreach (FPX_BANKS as $code => $name): ?><option value="<?= e($code) ?>"<?= $topup['bank'] === $code ? ' selected' : '' ?>><?= e($name) ?></option><?php endforeach; ?>
+                        </select>
+                        <?php if (isset($errors['bank'])): ?><small class="field-error"><?= e($errors['bank']) ?></small><?php endif; ?>
+                    </label>
+                    <?= form_field('account_no', 'Bank account number', $topup['account_no'], $errors, ['required' => true, 'placeholder' => 'e.g. 1640 1234 5678', 'attrs' => 'inputmode="numeric" maxlength="20" autocomplete="off" data-account-number']) ?>
+                </div>
+                <p class="small muted"><?= icon('lock', 13) ?> You'll confirm with a TAC from your bank on the next page. We only keep the last 4 digits of your account.</p>
+            </div>
+
+            <div class="topup-panel" data-topup-panel="ewallet">
+                <div class="field<?= isset($errors['ewallet']) ? ' has-error' : '' ?>">
+                    <span>E-wallet</span>
+                    <div class="ewallet-options" role="radiogroup" aria-label="E-wallet">
+                        <?php foreach (EWALLETS as $code => $name): ?>
+                            <label class="chip ewallet-<?= e($code) ?>"><input type="radio" name="ewallet" value="<?= e($code) ?>"<?= $topup['ewallet'] === $code ? ' checked' : '' ?>><span><?= e($name) ?></span></label>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php if (isset($errors['ewallet'])): ?><small class="field-error"><?= e($errors['ewallet']) ?></small><?php endif; ?>
+                </div>
+                <?= form_field('wallet_phone', 'Mobile number registered with your e-wallet', $topup['wallet_phone'], $errors, ['required' => true, 'type' => 'tel', 'placeholder' => '012-345 6789', 'attrs' => 'inputmode="tel" autocomplete="tel"']) ?>
+                <p class="small muted"><?= icon('lock', 13) ?> You'll confirm with a verification code sent to this number on the next page.</p>
+            </div>
+
+            <div class="topup-panel" data-topup-panel="card">
+                <?php if ($usableCards): ?>
+                    <label class="field<?= isset($errors['card_id']) ? ' has-error' : '' ?>">
+                        <span>Card</span>
+                        <select name="card_id">
+                            <?php foreach ($usableCards as $c): ?><option value="<?= (int)$c['id'] ?>"<?= $topup['card_id'] === (string)$c['id'] ? ' selected' : '' ?>><?= e(card_label($c)) ?> · exp. <?= e(sprintf('%02d/%02d', $c['exp_month'], $c['exp_year'] % 100)) ?></option><?php endforeach; ?>
+                        </select>
+                        <?php if (isset($errors['card_id'])): ?><small class="field-error"><?= e($errors['card_id']) ?></small><?php endif; ?>
+                    </label>
+                    <p class="small muted"><?= icon('lock', 13) ?> Your card issuer will ask for a one-time password (3-D Secure) on the next page.</p>
+                <?php endif; ?>
+            </div>
+
+            <div class="form-actions"><button class="btn btn-primary"><?= icon('lock', 16) ?> Proceed to payment<span data-topup-total></span></button></div>
             <p class="small muted">Demo mode: top-ups are simulated, no real money is charged.</p>
         </form>
 
@@ -190,5 +248,6 @@ passenger_header('Wallet', 'wallet');
     </div>
 </section>
 <script src="<?= e(asset('assets/js/booking.js')) ?>" defer></script>
+<script src="<?= e(asset('assets/js/topup.js')) ?>" defer></script>
 
 <?php passenger_footer(); ?>
