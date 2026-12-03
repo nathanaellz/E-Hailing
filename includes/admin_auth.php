@@ -25,7 +25,7 @@ function require_admin(): array
 {
     $admin = current_admin();
     if (!$admin) {
-        redirect('index.php?as=admin');
+        redirect('login.php?as=admin');
     }
     return $admin;
 }

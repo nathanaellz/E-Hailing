@@ -31,7 +31,7 @@ function current_passenger(bool $refresh = false): ?array
 function require_passenger(): array
 {
     $p = current_passenger();
-    if (!$p) redirect('index.php?as=passenger');
+    if (!$p) redirect('login.php?as=passenger');
     return $p;
 }
 

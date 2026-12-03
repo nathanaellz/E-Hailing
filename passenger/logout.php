@@ -6,4 +6,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     logout_passenger();
 }
-redirect('index.php?as=passenger');
+redirect('login.php?as=passenger');

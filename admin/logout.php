@@ -6,4 +6,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     logout_admin();
 }
-redirect('index.php?as=admin');
+redirect('login.php?as=admin');

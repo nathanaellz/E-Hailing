@@ -39,7 +39,7 @@ function require_driver(): array
 {
     $d = current_driver();
     if (!$d) {
-        redirect('index.php?as=driver');
+        redirect('login.php?as=driver');
     }
     return $d;
 }

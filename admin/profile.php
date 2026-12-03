@@ -12,7 +12,7 @@ $s->execute([$admin['id']]);
 $me = $s->fetch();
 if (!$me) {            // account removed while signed in
     logout_admin();
-    redirect('index.php?as=admin');
+    redirect('login.php?as=admin');
 }
 
 $v = ['name' => $me['name'], 'email' => $me['email']];

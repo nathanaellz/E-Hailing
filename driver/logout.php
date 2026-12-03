@@ -6,4 +6,4 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     logout_driver();
 }
-redirect('index.php?as=driver');
+redirect('login.php?as=driver');

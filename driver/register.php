@@ -74,7 +74,7 @@ $heldDocs = $_SESSION['reg_docs'] ?? [];
         <?= theme_toggle('floating') ?>
         <form class="login-card wide" method="post" enctype="multipart/form-data" novalidate data-doc-required-form>
             <input type="hidden" name="MAX_FILE_SIZE" value="<?= DRIVER_DOC_MAX_BYTES ?>">
-            <a class="back-home" href="<?= e(url('index.php?as=driver')) ?>">&larr; Back to home</a>
+            <a class="back-home" href="<?= e(url('index.php')) ?>">&larr; Back to home</a>
             <div class="login-brand">
                 <?= crab_logo(36) ?>
                 <span class="brand-name"><?= e(strtolower(APP_NAME)) ?></span>
