@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../includes/driver_auth.php';
 require __DIR__ . '/../includes/driver_layout.php';
+require __DIR__ . '/../includes/driver_documents.php';
 $d = require_driver();
 $pdo = db();
 
@@ -50,6 +51,11 @@ if (!$d['emergency_phone']) $missing[] = ['emergency contact', 'driver/profile.p
 if (!$d['address'])         $missing[] = ['home address', 'driver/profile.php'];
 if (!$d['license_expiry'] || !$d['vehicle_color'] || !$d['vehicle_year'] || !$d['ic_no']) $missing[] = ['licence & vehicle details', 'driver/vehicle.php'];
 if (!$d['date_of_birth'] || !$d['gender']) $missing[] = ['date of birth & gender', 'driver/profile.php'];
+$missingDocs = array_diff(array_keys(DRIVER_DOC_TYPES), array_keys(driver_documents((int)$d['id'])));
+if ($missingDocs) {
+    $short = ['puspakom' => 'PUSPAKOM certificate', 'medical' => 'medical check-up report', 'psv' => 'PSV licence'];
+    $missing[] = [implode(', ', array_unique(array_map(fn($t) => $short[$t] ?? 'car photos', $missingDocs))), 'driver/vehicle.php#documents'];
+}
 
 driver_header('Home', 'home');
 ?>

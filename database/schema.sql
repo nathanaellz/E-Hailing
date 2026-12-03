@@ -301,14 +301,15 @@ CREATE TABLE wallet_transactions (
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------
--- Driver documents: 4 car photos + PUSPAKOM inspection certificate
+-- Driver documents: 4 car photos + PUSPAKOM inspection certificate,
+--   medical check-up report and PSV (Public Service Vehicle) licence
 --   Required when a driver registers; the driver can replace any of
 --   them later from Licence & vehicle. One row per driver per type.
 -- -------------------------------------------------------------
 CREATE TABLE driver_documents (
   id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   driver_id      INT UNSIGNED  NOT NULL,
-  doc_type       ENUM('car_front','car_back','car_left','car_right','puspakom') NOT NULL,
+  doc_type       ENUM('car_front','car_back','car_left','car_right','puspakom','medical','psv') NOT NULL,
   file_path      VARCHAR(255)  NOT NULL,          -- relative to project root, e.g. uploads/vehicles/ab12.jpg
   original_name  VARCHAR(255)  NOT NULL,
   mime_type      VARCHAR(50)   NOT NULL,

@@ -8,7 +8,7 @@ $errors = [];
 $v = driver_with_pending($d); // pre-fill with pending values so untouched fields keep their pending change
 
 $docErrors = [];
-// Replace car photos / PUSPAKOM certificate
+// Replace car photos / PUSPAKOM, medical and PSV documents
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'docs') {
     verify_csrf();
     $replaced = [];
@@ -114,13 +114,15 @@ driver_header('Licence & vehicle', 'vehicle');
     <?= csrf_field() ?>
     <input type="hidden" name="form" value="docs">
     <input type="hidden" name="MAX_FILE_SIZE" value="<?= DRIVER_DOC_MAX_BYTES ?>">
-    <header class="card-head"><div><h2>Car photos &amp; PUSPAKOM</h2>
-        <p class="muted">Replace any photo or your certificate — choose the new file, check the preview, then save. Files stay as they are until you save.</p></div></header>
+    <header class="card-head"><div><h2>Car photos &amp; documents</h2>
+        <p class="muted">Replace any photo or document — choose the new file, check the preview, then save. Files stay as they are until you save.</p></div></header>
     <?php if ($missing): ?><div class="pending-note"><?= icon('alert', 16) ?><div>Please upload: <?= e(implode(', ', array_map(fn($t) => DRIVER_DOC_TYPES[$t][0], $missing))) ?>.</div></div><?php endif; ?>
     <div class="doc-grid">
         <?php foreach (CAR_PHOTO_TYPES as $t): ?><?= doc_slot($t, $docs[$t] ?? null, 'replace', $docErrors['doc_' . $t] ?? null) ?><?php endforeach; ?>
     </div>
-    <?= doc_slot('puspakom', $docs['puspakom'] ?? null, 'replace', $docErrors['doc_puspakom'] ?? null) ?>
+    <div class="doc-grid certs">
+        <?php foreach (CERT_DOC_TYPES as $t): ?><?= doc_slot($t, $docs[$t] ?? null, 'replace', $docErrors['doc_' . $t] ?? null) ?><?php endforeach; ?>
+    </div>
     <?php if ($docs): ?><p class="small muted">Last updated <?= e(time_ago(max(array_column($docs, 'uploaded_at')))) ?>.</p><?php endif; ?>
     <div class="form-actions"><button class="btn btn-primary">Save new files</button></div>
 </form>

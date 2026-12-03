@@ -1,4 +1,4 @@
-/* Driver car photos & PUSPAKOM upload boxes: preview, remove / undo, quick checks.
+/* Driver car photos & documents (PUSPAKOM, medical, PSV) upload boxes: preview, remove / undo, quick checks.
  * The server checks every file again — this is only for a nicer experience. */
 (function () {
     'use strict';

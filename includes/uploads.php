@@ -59,7 +59,7 @@ function store_image_upload(array $file, string $subdir): array
 
 /**
  * Validate and store a document upload: an image, or (if $allowPdf) a PDF.
- * Used for driver car photos and the PUSPAKOM certificate.
+ * Used for driver car photos and documents (PUSPAKOM, medical check-up, PSV licence).
  *
  * @return array{0: ?array, 1: ?string}  [['path','mime','size','name'] or null, error message]
  */

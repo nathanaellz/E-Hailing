@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pwError = validate_new_password((string)($_POST['password'] ?? ''), (string)($_POST['password_confirm'] ?? ''));
     if ($pwError) $errors['password'] = $pwError;
     if (empty($_POST['agree'])) $errors['agree'] = 'Please confirm your details are true.';
-    // Car photos + PUSPAKOM certificate (kept between attempts if another field has an error)
+    // Car photos + PUSPAKOM, medical and PSV documents (kept between attempts if another field has an error)
     [$heldDocs, $docErrors] = registration_docs_process();
     $errors += $docErrors;
 
@@ -128,9 +128,11 @@ $heldDocs = $_SESSION['reg_docs'] ?? [];
             </fieldset>
 
             <fieldset class="form-section">
-                <legend>PUSPAKOM inspection</legend>
-                <p class="small muted form-hint">Upload your valid PUSPAKOM inspection certificate for this car — a clear photo or the PDF, up to 5 MB.</p>
-                <?= doc_slot('puspakom', $heldDocs['puspakom'] ?? null, 'register', $errors['doc_puspakom'] ?? null) ?>
+                <legend>Documents</legend>
+                <p class="small muted form-hint">Upload your valid PUSPAKOM inspection certificate for this car, a recent medical check-up report showing you are fit to drive, and your PSV (Public Service Vehicle) licence — a clear photo or the PDF of each, up to 5 MB.</p>
+                <div class="doc-grid certs">
+                    <?php foreach (CERT_DOC_TYPES as $t): ?><?= doc_slot($t, $heldDocs[$t] ?? null, 'register', $errors['doc_' . $t] ?? null) ?><?php endforeach; ?>
+                </div>
             </fieldset>
 
             <fieldset class="form-section">

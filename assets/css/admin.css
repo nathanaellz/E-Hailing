@@ -1023,6 +1023,14 @@ a.me:hover .me-gear, a.me.active .me-gear { color: var(--brand-ink); }
 .doc-wide { max-width: 460px; }
 @media (max-width: 860px) { .doc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 420px) { .doc-grid, .login-card .doc-grid { grid-template-columns: minmax(0, 1fr); } }
+/* Certificates (PUSPAKOM, medical, PSV): portrait previews showing the whole page */
+.doc-grid.certs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.doc-grid.view.certs { margin-top: 14px; }
+.doc-cert .doc-preview { aspect-ratio: 3 / 4; }
+.doc-cert .doc-preview img { object-fit: contain; background: #fff; }
+.login-card .doc-grid.certs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) { .doc-grid.certs, .login-card .doc-grid.certs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .doc-grid.certs, .login-card .doc-grid.certs { grid-template-columns: minmax(0, 1fr); } }
 
 /* Elements marked hidden stay hidden even when a class (e.g. .btn) sets a display value */
 [hidden] { display: none !important; }

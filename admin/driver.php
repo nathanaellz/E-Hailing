@@ -176,10 +176,11 @@ admin_header($d['name'], 'drivers');
 
         <?php $docs = driver_documents((int)$d['id']); ?>
         <article class="card">
-            <header class="card-head"><div><h2>Car photos &amp; PUSPAKOM</h2><p class="muted">Uploaded by the driver · click to open full size</p></div></header>
-            <div class="doc-grid view">
-                <?php foreach (DRIVER_DOC_TYPES as $t => [$label]): $doc = $docs[$t] ?? null; ?>
-                    <figure class="doc-view<?= $t === 'puspakom' ? ' doc-wide' : '' ?>">
+            <header class="card-head"><div><h2>Car photos &amp; documents</h2><p class="muted">Uploaded by the driver · click to open full size</p></div></header>
+            <?php foreach ([CAR_PHOTO_TYPES, CERT_DOC_TYPES] as $group): ?>
+            <div class="doc-grid view<?= $group === CERT_DOC_TYPES ? ' certs' : '' ?>">
+                <?php foreach ($group as $t): $label = DRIVER_DOC_TYPES[$t][0]; $doc = $docs[$t] ?? null; ?>
+                    <figure class="doc-view<?= $group === CERT_DOC_TYPES ? ' doc-cert' : '' ?>">
                         <?php if ($doc): ?>
                             <a class="doc-preview" href="<?= e(url($doc['file_path'])) ?>" target="_blank" rel="noopener"><?= doc_preview_html($doc['file_path'], $doc['mime_type'], $doc['original_name']) ?></a>
                             <figcaption><strong><?= e($label) ?></strong><small class="muted">Uploaded <?= e(time_ago($doc['uploaded_at'])) ?></small></figcaption>
@@ -190,6 +191,7 @@ admin_header($d['name'], 'drivers');
                     </figure>
                 <?php endforeach; ?>
             </div>
+            <?php endforeach; ?>
         </article>
 
         <article class="card">

@@ -14,8 +14,8 @@ require_once __DIR__ . '/validation.php';
 const VEHICLE_TYPES = ['car' => 'Crab Car', 'premium' => 'Crab Premium', 'bike' => 'Crab Bike'];
 const DRIVER_GENDERS = ['male' => 'Male', 'female' => 'Female'];
 
-/** Youngest age a driver can be. (Malaysia's e-hailing vehicle permit needs 21 — raise this to match.) */
-const MIN_DRIVER_AGE = 18;
+/** Youngest age a driver can be (Malaysia's e-hailing / PSV rules require 21). */
+const MIN_DRIVER_AGE = 21;
 
 /** Fields a driver can update immediately. */
 const DRIVER_FREE_FIELDS = ['email', 'phone', 'address', 'emergency_name', 'emergency_phone'];

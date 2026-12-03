@@ -1,6 +1,7 @@
 <?php
 /**
- * Driver documents: 4 car photos (front, back, left, right) + PUSPAKOM inspection certificate.
+ * Driver documents: 4 car photos (front, back, left, right) + 3 certificates:
+ * PUSPAKOM vehicle inspection, medical check-up report and PSV (Public Service Vehicle) licence.
  *
  *  - Required when registering (driver/register.php).
  *  - Can be replaced later from Licence & vehicle (driver/vehicle.php).
@@ -18,14 +19,17 @@ const DRIVER_DOC_TYPES = [
     'car_left'  => ['Left side',   'Full left side of the car'],
     'car_right' => ['Right side',  'Full right side of the car'],
     'puspakom'  => ['PUSPAKOM inspection certificate', 'Photo or PDF of your valid PUSPAKOM certificate'],
+    'medical'   => ['Medical check-up report', 'Photo or PDF of your medical report from a registered doctor, showing you are fit to drive'],
+    'psv'       => ['PSV licence', 'Photo or PDF of your Public Service Vehicle (PSV) driving licence'],
 ];
 const CAR_PHOTO_TYPES = ['car_front', 'car_back', 'car_left', 'car_right'];
+const CERT_DOC_TYPES = ['puspakom', 'medical', 'psv'];   // documents (photo or PDF), not car photos
 const DRIVER_DOC_MAX_BYTES = 5 * 1024 * 1024;   // 5 MB (phone photos are often 2–4 MB)
 
-/** Is this document allowed to be a PDF? (only the certificate) */
+/** Is this document allowed to be a PDF? (the certificates, not the car photos) */
 function doc_allows_pdf(string $type): bool
 {
-    return $type === 'puspakom';
+    return in_array($type, CERT_DOC_TYPES, true);
 }
 
 /** A driver's documents keyed by type. */
@@ -41,7 +45,8 @@ function driver_documents(int $driverId): array
 /** Store one uploaded file for a document type. Returns [file info|null, error|null]. */
 function store_driver_doc(array $file, string $type): array
 {
-    return store_document_upload($file, $type === 'puspakom' ? 'puspakom' : 'vehicles', doc_allows_pdf($type), DRIVER_DOC_MAX_BYTES);
+    $dir = ['puspakom' => 'puspakom', 'medical' => 'medical', 'psv' => 'licences'][$type] ?? 'vehicles';
+    return store_document_upload($file, $dir, doc_allows_pdf($type), DRIVER_DOC_MAX_BYTES);
 }
 
 /** Save (insert or replace) a document row. Deletes the old file after a replacement. */
@@ -57,9 +62,9 @@ function save_driver_doc(int $driverId, string $type, array $file): void
 }
 
 /**
- * Registration: handle the 5 upload boxes.
+ * Registration: handle the 7 upload boxes (4 car photos + 3 certificates).
  * Files that were uploaded successfully are kept in the session, so if the form comes back
- * with an error somewhere else the driver doesn't have to choose all 5 again.
+ * with an error somewhere else the driver doesn't have to choose them all again.
  * "keep_<type>=0" (the Remove button) throws a kept file away.
  *
  * @return array{0: array, 1: array} [kept files by type, errors by "doc_<type>"]
@@ -81,7 +86,9 @@ function registration_docs_process(): array
             $held[$type] = $file;
         }
         if (!isset($held[$type]) && !isset($errors["doc_$type"])) {
-            $errors["doc_$type"] = $type === 'puspakom' ? 'Upload your PUSPAKOM inspection certificate.' : 'Upload a photo of the ' . strtolower(DRIVER_DOC_TYPES[$type][0]) . ' of your car.';
+            $errors["doc_$type"] = in_array($type, CERT_DOC_TYPES, true)
+                ? 'Upload your ' . ($type === 'puspakom' ? 'PUSPAKOM inspection certificate' : ($type === 'psv' ? 'PSV licence' : 'medical check-up report')) . '.'
+                : 'Upload a photo of the ' . strtolower(DRIVER_DOC_TYPES[$type][0]) . ' of your car.';
         }
     }
     $_SESSION['reg_docs'] = $held;
@@ -112,7 +119,7 @@ function doc_slot(string $type, ?array $current, string $mode, ?string $error = 
 
     $preview = $path ? doc_preview_html($path, $mime, $name) : doc_placeholder_html($type);
 
-    return '<div class="doc-slot' . ($type === 'puspakom' ? ' doc-wide' : '') . ($error ? ' has-error' : '') . '" data-doc-slot data-mode="' . e($mode) . '"'
+    return '<div class="doc-slot' . (in_array($type, CERT_DOC_TYPES, true) ? ' doc-cert' : '') . ($error ? ' has-error' : '') . '" data-doc-slot data-mode="' . e($mode) . '"'
         . ' data-max="' . DRIVER_DOC_MAX_BYTES . '" data-pdf="' . (doc_allows_pdf($type) ? '1' : '0') . '"' . ($path ? ' data-has-file' : '') . '>'
         . '<label class="doc-drop" for="' . $id . '"><span class="doc-preview" data-doc-preview>' . $preview . '</span></label>'
         . '<template data-doc-original>' . $preview . '</template>'
@@ -139,5 +146,6 @@ function doc_preview_html(string $path, string $mime, string $name): string
 
 function doc_placeholder_html(string $type): string
 {
-    return '<span class="doc-empty">' . icon($type === 'puspakom' ? 'id' : 'camera', 26) . '<small>' . ($type === 'puspakom' ? 'Tap to add certificate' : 'Tap to add photo') . '</small></span>';
+    $cert = in_array($type, CERT_DOC_TYPES, true);
+    return '<span class="doc-empty">' . icon($cert ? 'id' : 'camera', 26) . '<small>' . ($cert ? 'Tap to add document' : 'Tap to add photo') . '</small></span>';
 }

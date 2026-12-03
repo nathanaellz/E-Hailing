@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Crab sample driver files</title>
+<!--
+  Generates the SAMPLE vehicle photos and documents used by the demo drivers (seed data).
+  Open with ?d=<driver index>&k=<kind>, kind = car_front | car_back | car_left | car_right | puspakom | medical | psv.
+  make-sample-files.ps1 screenshots every combination into assets/samples/drivers/.
+  Everything here is fictional and clearly marked SAMPLE — no real logos, agencies' designs or real people.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #fff; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #1f2937; overflow: hidden; }
+  svg { display: block; }
+
+  /* ---------- A4 documents (900 x 1273) ---------- */
+  .page { position: relative; width: 900px; height: 1273px; padding: 46px 56px; background: #fffdf8; overflow: hidden; }
+  .page.medical { background: #fbfdff; }
+  .wm { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 5; }
+  .wm span { transform: rotate(-32deg); font: 800 92px/1 "Segoe UI", Arial, sans-serif; color: rgba(220, 38, 38, .11); letter-spacing: 8px; white-space: nowrap; }
+  .wm small { position: absolute; bottom: 26px; left: 0; right: 0; text-align: center; font: 600 13px "Segoe UI", Arial; color: #b91c1c; letter-spacing: .5px; }
+  .doc-head { display: flex; align-items: center; gap: 20px; padding-bottom: 18px; border-bottom: 3px double #374151; }
+  .emblem { flex: none; width: 86px; height: 86px; border-radius: 50%; border: 3px solid #374151; display: grid; place-items: center; text-align: center; font: 800 12px/1.15 "Segoe UI", Arial; color: #374151; }
+  .doc-head h1 { font-size: 25px; letter-spacing: .5px; line-height: 1.2; }
+  .doc-head h2 { font-size: 15px; font-weight: 600; color: #4b5563; margin-top: 4px; }
+  .doc-head .no { margin-left: auto; text-align: right; font-size: 13px; color: #4b5563; }
+  .doc-head .no { white-space: nowrap; }
+  .doc-head .no strong { display: block; font: 700 15px Consolas, monospace; color: #111827; }
+  .section { margin-top: 18px; }
+  .section h3 { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; background: #374151; padding: 6px 10px; }
+  table.kv { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  table.kv td { border: 1px solid #cbd5e1; padding: 6px 12px; vertical-align: top; }
+  table.kv td.k { width: 34%; background: #f3f4f6; font-weight: 600; color: #374151; }
+  table.kv td .bm { display: block; font-size: 11.5px; font-weight: 400; color: #6b7280; }
+  .mono { font-family: Consolas, monospace; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #cbd5e1; border-top: 0; }
+  .checks div { display: flex; justify-content: space-between; padding: 6px 12px; border-top: 1px solid #cbd5e1; font-size: 14px; }
+  .checks div:nth-child(odd) { border-right: 1px solid #cbd5e1; }
+  .ok { color: #15803d; font-weight: 700; }
+  .result { margin-top: 18px; display: flex; align-items: center; gap: 18px; padding: 16px 20px; border: 3px solid #15803d; color: #15803d; font-size: 18px; font-weight: 700; }
+  .result big { font-size: 32px; letter-spacing: 3px; }
+  .sign { margin-top: 22px; display: flex; justify-content: space-between; align-items: flex-end; font-size: 14px; color: #374151; }
+  .sign .line { width: 300px; border-top: 1px solid #374151; padding-top: 6px; }
+  .scribble { font: italic 30px "Segoe Script", "Brush Script MT", cursive; color: #1e3a8a; margin-bottom: 4px; }
+  .stamp { width: 150px; height: 150px; border-radius: 50%; border: 4px double rgba(29, 78, 216, .7); color: rgba(29, 78, 216, .75); display: grid; place-items: center; text-align: center; font: 800 14px/1.25 "Segoe UI", Arial; transform: rotate(-12deg); }
+  .qr { width: 110px; height: 110px; display: grid; grid-template-columns: repeat(11, 1fr); gap: 0; border: 4px solid #111; }
+  .qr i { background: #111; }
+  .qr i.o { background: transparent; }
+  .foot { position: absolute; left: 56px; right: 56px; bottom: 54px; font-size: 11.5px; color: #6b7280; border-top: 1px solid #d1d5db; padding-top: 8px; }
+
+  /* ---------- PSV licence card on a desk (1200 x 800) ---------- */
+  .desk { position: relative; width: 1200px; height: 800px; display: grid; place-items: center; background: radial-gradient(circle at 30% 20%, #e7dcc8, #c9b89a 70%, #b9a681); }
+  .card { position: relative; width: 960px; height: 600px; border-radius: 34px; overflow: hidden; box-shadow: 0 30px 60px rgba(0, 0, 0, .35), 0 4px 10px rgba(0, 0, 0, .2);
+          background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 40%, #dbeafe 100%); transform: rotate(-2.5deg); }
+  .card::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(14, 116, 144, .05) 0 2px, transparent 2px 14px); }
+  .card .band { position: relative; height: 112px; padding: 18px 32px; background: linear-gradient(90deg, #0e7490, #1d4ed8); color: #fff; display: flex; align-items: center; gap: 18px; }
+  .card .band .emblem { width: 72px; height: 72px; border-color: rgba(255,255,255,.85); color: #fff; font-size: 10.5px; }
+  .card .band h1 { font-size: 26px; letter-spacing: 1px; }
+  .card .band p { font-size: 15px; opacity: .9; }
+  .card .body { position: relative; display: flex; gap: 30px; padding: 26px 34px; }
+  .photo { width: 200px; height: 250px; border-radius: 10px; background: linear-gradient(#cbd5e1, #94a3b8); position: relative; overflow: hidden; flex: none; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  .photo .head { position: absolute; left: 50%; top: 42px; width: 96px; height: 110px; transform: translateX(-50%); border-radius: 48% 48% 44% 44%; }
+  .photo .shoulders { position: absolute; left: 50%; bottom: -40px; width: 190px; height: 120px; transform: translateX(-50%); border-radius: 50% 50% 0 0; }
+  .photo .hair { position: absolute; left: 50%; top: 30px; width: 104px; height: 70px; transform: translateX(-50%); border-radius: 50% 50% 30% 30%; background: #1f2937; }
+  .photo .hijab { position: absolute; left: 50%; top: 24px; width: 138px; height: 240px; transform: translateX(-50%); border-radius: 50% 50% 10% 10%; }
+  .fields { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 22px; align-content: start; }
+  .fields div { font-size: 13px; color: #475569; }
+  .fields div.wide { grid-column: 1 / -1; }
+  .fields strong { display: block; font-size: 20px; color: #0f172a; letter-spacing: .3px; }
+  .fields .mono { font-size: 19px; }
+  .class-badge { display: inline-block; margin-top: 4px; padding: 3px 12px; border-radius: 6px; background: #b91c1c; color: #fff; font-weight: 800; font-size: 18px; }
+  .chip { position: absolute; right: 40px; bottom: 36px; width: 86px; height: 66px; border-radius: 10px; background: linear-gradient(135deg, #fde68a, #d97706); border: 1px solid #b45309; }
+  .card .wm span { font-size: 74px; color: rgba(185, 28, 28, .16); }
+  .card .wm small { bottom: 14px; }
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+/*DATA*/
+const DRIVERS = [
+    {
+        "name": "Ahmad Faizal",
+        "slug": "ahmad-faizal",
+        "email": "ahmad.faizal@crabdriver.com",
+        "ic_no": "900514-10-1283",
+        "date_of_birth": "1990-05-14",
+        "gender": "male",
+        "address": "No. 44, Shah Alam, 40000 Selangor",
+        "licence": "D22395540",
+        "type": "car",
+        "model": "Perodua Myvi",
+        "plate": "WXY 1234",
+        "vehicle_color": "Silver",
+        "vehicle_year": "2021"
+    },
+    {
+        "name": "Lim Chee Keong",
+        "slug": "lim-chee-keong",
+        "email": "lim.chee.keong@crabdriver.com",
+        "ic_no": "831003-14-1667",
+        "date_of_birth": "1983-10-03",
+        "gender": "male",
+        "address": "No. 9, Shah Alam, 40000 Selangor",
+        "licence": "D17358011",
+        "type": "car",
+        "model": "Proton Saga",
+        "plate": "BKL 8821",
+        "vehicle_color": "White",
+        "vehicle_year": "2019"
+    },
+    {
+        "name": "Rajesh Kumar",
+        "slug": "rajesh-kumar",
+        "email": "rajesh.kumar@crabdriver.com",
+        "ic_no": "830908-08-4931",
+        "date_of_birth": "1983-09-08",
+        "gender": "male",
+        "address": "No. 71, Setapak, 53300 Kuala Lumpur",
+        "licence": "D69498548",
+        "type": "premium",
+        "model": "Honda Accord",
+        "plate": "VAB 7777",
+        "vehicle_color": "Black",
+        "vehicle_year": "2023"
+    },
+    {
+        "name": "Nor Azlina",
+        "slug": "nor-azlina",
+        "email": "nor.azlina@crabdriver.com",
+        "ic_no": "911214-12-1978",
+        "date_of_birth": "1991-12-14",
+        "gender": "female",
+        "address": "No. 38, Jalan Lintas, 88300 Kota Kinabalu",
+        "licence": "D84150214",
+        "type": "car",
+        "model": "Perodua Bezza",
+        "plate": "SAA 4410",
+        "vehicle_color": "Red",
+        "vehicle_year": "2020"
+    },
+    {
+        "name": "Tan Boon Huat",
+        "slug": "tan-boon-huat",
+        "email": "tan.boon.huat@crabdriver.com",
+        "ic_no": "871102-12-2907",
+        "date_of_birth": "1987-11-02",
+        "gender": "male",
+        "address": "No. 20, Jalan Lintas, 88300 Kota Kinabalu",
+        "licence": "D45501389",
+        "type": "car",
+        "model": "Proton X50",
+        "plate": "SAB 3021",
+        "vehicle_color": "Grey",
+        "vehicle_year": "2022"
+    },
+    {
+        "name": "Zulkifli Hassan",
+        "slug": "zulkifli-hassan",
+        "email": "zulkifli.hassan@crabdriver.com",
+        "ic_no": "821108-49-7333",
+        "date_of_birth": "1982-11-08",
+        "gender": "male",
+        "address": "No. 37, Sepanggar, 88400 Kota Kinabalu",
+        "licence": "D88788865",
+        "type": "bike",
+        "model": "Yamaha Y15ZR",
+        "plate": "SA 5512A",
+        "vehicle_color": "Blue",
+        "vehicle_year": "2021"
+    },
+    {
+        "name": "Wong Kah Wai",
+        "slug": "wong-kah-wai",
+        "email": "wong.kah.wai@crabdriver.com",
+        "ic_no": "920624-48-4893",
+        "date_of_birth": "1992-06-24",
+        "gender": "male",
+        "address": "No. 80, Jalan Lintas, 88300 Kota Kinabalu",
+        "licence": "D83943861",
+        "type": "premium",
+        "model": "Toyota Camry",
+        "plate": "SAE 9090",
+        "vehicle_color": "Black",
+        "vehicle_year": "2024"
+    },
+    {
+        "name": "Saravanan Muthu",
+        "slug": "saravanan-muthu",
+        "email": "saravanan.muthu@crabdriver.com",
+        "ic_no": "800402-07-3147",
+        "date_of_birth": "1980-04-02",
+        "gender": "male",
+        "address": "No. 69, Setapak, 53300 Kuala Lumpur",
+        "licence": "D85117217",
+        "type": "car",
+        "model": "Honda City",
+        "plate": "BNM 6634",
+        "vehicle_color": "White",
+        "vehicle_year": "2018"
+    },
+    {
+        "name": "Hidayah Yusof",
+        "slug": "hidayah-yusof",
+        "email": "hidayah.yusof@crabdriver.com",
+        "ic_no": "931006-49-4526",
+        "date_of_birth": "1993-10-06",
+        "gender": "female",
+        "address": "No. 3, Inanam, 88450 Kota Kinabalu",
+        "licence": "D99419695",
+        "type": "car",
+        "model": "Perodua Axia",
+        "plate": "SAA 2287",
+        "vehicle_color": "Silver",
+        "vehicle_year": "2017"
+    },
+    {
+        "name": "Ong Jun Hao",
+        "slug": "ong-jun-hao",
+        "email": "ong.jun.hao@crabdriver.com",
+        "ic_no": "841116-14-3181",
+        "date_of_birth": "1984-11-16",
+        "gender": "male",
+        "address": "No. 38, Setapak, 53300 Kuala Lumpur",
+        "licence": "D86966139",
+        "type": "car",
+        "model": "Proton Persona",
+        "plate": "VCR 1189",
+        "vehicle_color": "White",
+        "vehicle_year": "2022"
+    },
+    {
+        "name": "Mohd Ridzuan",
+        "slug": "mohd-ridzuan",
+        "email": "mohd.ridzuan@crabdriver.com",
+        "ic_no": "930517-47-4917",
+        "date_of_birth": "1993-05-17",
+        "gender": "male",
+        "address": "No. 64, Inanam, 88450 Kota Kinabalu",
+        "licence": "D37245268",
+        "type": "bike",
+        "model": "Honda RS-X",
+        "plate": "ST 4421",
+        "vehicle_color": "Black",
+        "vehicle_year": "2023"
+    },
+    {
+        "name": "Cheryl Ng",
+        "slug": "cheryl-ng",
+        "email": "cheryl.ng@crabdriver.com",
+        "ic_no": "890719-10-3510",
+        "date_of_birth": "1989-07-19",
+        "gender": "female",
+        "address": "No. 24, Cheras, 56000 Kuala Lumpur",
+        "licence": "D77960046",
+        "type": "car",
+        "model": "Toyota Vios",
+        "plate": "WRR 3355",
+        "vehicle_color": "Silver",
+        "vehicle_year": "2021"
+    },
+    {
+        "name": "Ganesh Pillay",
+        "slug": "ganesh-pillay",
+        "email": "ganesh.pillay@crabdriver.com",
+        "ic_no": "770418-10-3799",
+        "date_of_birth": "1977-04-18",
+        "gender": "male",
+        "address": "No. 47, Cheras, 56000 Kuala Lumpur",
+        "licence": "D15739992",
+        "type": "car",
+        "model": "Perodua Ativa",
+        "plate": "BQF 7712",
+        "vehicle_color": "Grey",
+        "vehicle_year": "2019"
+    }
+];
+/*END DATA*/
+
+const TODAY = new Date('2026-12-03T10:00:00');
+const COLOURS = { white: '#f4f5f2', black: '#22262b', silver: '#c4c9cf', grey: '#7b828a', gray: '#7b828a', red: '#c62828', blue: '#1e5aa8',
+                  green: '#2e7d4f', yellow: '#e8b923', orange: '#e07020', brown: '#7a4e2d', gold: '#c9a54b', maroon: '#7a1f2b', purple: '#5b3a8c' };
+
+function seeded(n) { let x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); }
+function code(seed, len, chars) { let s = ''; for (let i = 0; i < len; i++) s += chars[Math.floor(seeded(seed * 31 + i) * chars.length)]; return s; }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function fmt(d) { return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function colourOf(d) { const c = (d.vehicle_color || '').toLowerCase(); for (const k in COLOURS) if (c.includes(k)) return COLOURS[k]; return COLOURS.white; }
+function shade(hex, amt) {   // darken (amt < 0) or lighten (amt > 0)
+  const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v + amt * 255)));
+  return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function bodyType(d) {
+  if (d.type === 'bike') return 'bike';
+  const m = d.model.toLowerCase();
+  if (/myvi|axia/.test(m)) return 'hatch';
+  if (/x50|ativa|x70|cr-v|hr-v/.test(m)) return 'suv';
+  return 'sedan';
+}
+function cityOf(d) { return /kota kinabalu|sabah/i.test(d.address || '') ? 'Kota Kinabalu' : 'Selangor'; }
+function age(d) { const b = new Date(d.date_of_birth); let a = TODAY.getFullYear() - b.getFullYear(); if (TODAY < new Date(TODAY.getFullYear(), b.getMonth(), b.getDate())) a--; return a; }
+
+/* ===================================================== vehicles ===================================================== */
+function scene(inner, opts = {}) {
+  return `<svg width="1200" height="800" viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bcd8ee"/><stop offset="1" stop-color="#eef4f8"/></linearGradient>
+      <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b9199"/><stop offset="1" stop-color="#5f656d"/></linearGradient>
+      <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b7489"/><stop offset=".55" stop-color="#2b3a48"/><stop offset="1" stop-color="#1b252f"/></linearGradient>
+      <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <radialGradient id="rim"><stop offset="0" stop-color="#e5e7eb"/><stop offset="1" stop-color="#8b9096"/></radialGradient>
+      <filter id="blur"><feGaussianBlur stdDeviation="8"/></filter>
+    </defs>
+    <rect width="1200" height="800" fill="url(#sky)"/>
+    <g fill="#d8dde2"><rect x="0" y="300" width="1200" height="170"/></g>
+    <g fill="#c3cad1"><rect x="40" y="240" width="250" height="230"/><rect x="330" y="270" width="190" height="200"/><rect x="900" y="230" width="270" height="240"/><rect x="560" y="290" width="300" height="180"/></g>
+    <g fill="#e9eef2">${Array.from({ length: 24 }, (_, i) => `<rect x="${60 + (i % 6) * 38}" y="${262 + Math.floor(i / 6) * 48}" width="22" height="28"/>`).join('')}
+      ${Array.from({ length: 24 }, (_, i) => `<rect x="${920 + (i % 6) * 40}" y="${252 + Math.floor(i / 6) * 50}" width="24" height="30"/>`).join('')}</g>
+    <g fill="#5d8a4e"><circle cx="560" cy="430" r="45"/><circle cx="600" cy="410" r="52"/><circle cx="860" cy="440" r="40"/></g>
+    <rect y="470" width="1200" height="330" fill="url(#ground)"/>
+    <g stroke="#eef0f2" stroke-width="6" opacity=".8">${opts.lines || '<line x1="80" y1="800" x2="190" y2="490"/><line x1="1120" y1="800" x2="1010" y2="490"/>'}</g>
+    ${inner}
+    <g font-family="Segoe UI, Arial" font-weight="700">
+      <rect x="884" y="742" width="296" height="40" rx="8" fill="#000" opacity=".45"/>
+      <text x="1032" y="769" text-anchor="middle" font-size="17" fill="#fff" letter-spacing="1">SAMPLE PHOTO · CRAB DEMO</text>
+    </g>
+  </svg>`;
+}
+
+function plate(x, y, text, w = 250, h = 62) {
+  const size = Math.min(h * 0.62, (w - 26) / (text.length * 0.68));   // long plates get smaller letters
+  return `<g><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="6" fill="#111" stroke="#d1d5db" stroke-width="3"/>
+    <text x="${x}" y="${y + size * 0.36}" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="${size.toFixed(1)}" fill="#f9fafb" letter-spacing="1">${esc(text)}</text></g>`;
+}
+
+function wheelSide(cx, cy, r) {
+  const spokes = Array.from({ length: 5 }, (_, i) => { const a = i * Math.PI * 2 / 5; return `<line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(a) * r * .55).toFixed(1)}" y2="${(cy + Math.sin(a) * r * .55).toFixed(1)}"/>`; }).join('');
+  return `<g><circle cx="${cx}" cy="${cy}" r="${r}" fill="#1b1d20"/><circle cx="${cx}" cy="${cy}" r="${r * .62}" fill="url(#rim)"/>
+    <g stroke="#6b7076" stroke-width="${r * .12}" stroke-linecap="round">${spokes}</g><circle cx="${cx}" cy="${cy}" r="${r * .14}" fill="#4b5056"/></g>`;
+}
+
+// Car seen from its right side (front on the right). Mirrored for the left side.
+function carSide(d) {
+  const t = bodyType(d), c = colourOf(d), dark = shade(c, -0.18), light = shade(c, 0.12);
+  const P = {
+    hatch: { body: 'M 228 592 L 214 525 L 222 455 L 262 422 L 330 372 Q 360 352 420 350 L 680 348 Q 720 350 750 372 L 840 452 L 975 478 Q 1000 485 1004 520 L 1002 592 Z',
+             glass: 'M 300 430 L 345 380 Q 370 365 420 364 L 560 362 L 560 440 Z M 575 362 L 680 362 Q 712 364 735 382 L 805 444 L 575 444 Z', y: 592, r: 74, x1: 330, x2: 875, bottom: 560 },
+    sedan: { body: 'M 200 592 L 188 528 L 200 476 L 360 458 L 430 380 Q 456 356 510 354 L 690 352 Q 730 354 760 380 L 850 456 L 990 478 Q 1012 486 1014 522 L 1012 592 Z',
+             glass: 'M 380 458 L 442 388 Q 465 368 510 367 L 600 366 L 600 452 Z M 615 366 L 690 366 Q 722 368 745 388 L 818 452 L 615 452 Z', y: 592, r: 72, x1: 320, x2: 880, bottom: 560 },
+    suv:   { body: 'M 212 580 L 202 505 L 212 430 L 240 362 Q 252 330 300 328 L 700 326 Q 745 330 772 356 L 852 440 L 988 466 Q 1014 474 1016 512 L 1014 580 Z',
+             glass: 'M 248 420 L 268 362 Q 278 342 310 341 L 470 340 L 470 420 Z M 485 340 L 600 340 L 600 420 L 485 420 Z M 615 340 L 700 340 Q 735 342 758 365 L 820 426 L 615 426 Z', y: 588, r: 82, x1: 335, x2: 880, bottom: 548 },
+  }[t];
+  const arch = (x) => `M ${x + P.r + 16} ${P.bottom + 32} A ${P.r + 16} ${P.r + 16} 0 0 0 ${x - P.r - 16} ${P.bottom + 32}`;
+  return `<ellipse cx="600" cy="${P.y + P.r - 6}" rx="450" ry="26" fill="#000" opacity=".35" filter="url(#blur)"/>
+    <path d="${P.body}" fill="${c}" stroke="${dark}" stroke-width="3"/>
+    <path d="${arch(P.x1)} ${arch(P.x2)}" fill="none" stroke="#1b1d20" stroke-width="4"/>
+    <path d="M 205 ${P.bottom - 20} L 1010 ${P.bottom - 20} L 1012 ${P.y} L 200 ${P.y} Z" fill="${dark}" opacity=".55"/>
+    <path d="${P.glass}" fill="url(#glass)" stroke="#111" stroke-width="2"/>
+    <path d="M 230 470 L 990 488" stroke="${light}" stroke-width="5" opacity=".7"/>
+    <path d="M 240 500 L 1000 512" stroke="${dark}" stroke-width="2"/>
+    <line x1="${t === 'suv' ? 607 : 607}" y1="${t === 'suv' ? 330 : 360}" x2="607" y2="${P.bottom}" stroke="${dark}" stroke-width="3"/>
+    <rect x="${t === 'hatch' ? 520 : 545}" y="470" width="40" height="9" rx="4" fill="${dark}"/><rect x="${t === 'hatch' ? 690 : 700}" y="472" width="40" height="9" rx="4" fill="${dark}"/>
+    <path d="M 826 ${t === 'suv' ? 428 : 446} l 34 -6 l 6 24 l -36 6 z" fill="${dark}"/>
+    <path d="M 982 488 Q 1002 492 1006 512 L 960 510 Z" fill="#fff6d0" stroke="#999" stroke-width="2"/>
+    <path d="M 196 512 L 214 478 L 232 480 L 222 514 Z" fill="#d62a2a"/>
+    ${wheelSide(P.x1, P.y, P.r)}${wheelSide(P.x2, P.y, P.r)}`;
+}
+
+function carFront(d, back) {
+  const t = bodyType(d), c = colourOf(d), dark = shade(c, -0.2);
+  const roof = t === 'suv' ? 250 : (t === 'hatch' ? 272 : 290), belt = t === 'suv' ? 420 : 440;
+  const glass = back
+    ? `<path d="M 440 ${roof + 16} L 760 ${roof + 16} L 800 ${belt - 8} L 400 ${belt - 8} Z" fill="url(#glass)" stroke="#111" stroke-width="2"/>`
+    : `<path d="M 430 ${roof + 14} L 770 ${roof + 14} L 830 ${belt - 6} L 370 ${belt - 6} Z" fill="url(#glass)" stroke="#111" stroke-width="2"/><path d="M 430 ${roof + 14} L 770 ${roof + 14} L 790 ${roof + 60} L 410 ${roof + 60} Z" fill="url(#shine)"/>`;
+  const lights = back
+    ? `<path d="M 330 ${belt + 22} L 450 ${belt + 26} L 450 ${belt + 70} L 322 ${belt + 62} Z" fill="#c81e1e" stroke="#7f1d1d" stroke-width="3"/><path d="M 870 ${belt + 22} L 750 ${belt + 26} L 750 ${belt + 70} L 878 ${belt + 62} Z" fill="#c81e1e" stroke="#7f1d1d" stroke-width="3"/>`
+    : `<path d="M 330 ${belt + 26} L 460 ${belt + 36} L 452 ${belt + 70} L 326 ${belt + 58} Z" fill="#fff8dc" stroke="#6b7280" stroke-width="3"/><path d="M 870 ${belt + 26} L 740 ${belt + 36} L 748 ${belt + 70} L 874 ${belt + 58} Z" fill="#fff8dc" stroke="#6b7280" stroke-width="3"/>
+       <rect x="480" y="${belt + 40}" width="240" height="44" rx="14" fill="#23272c"/><g stroke="#4b5056" stroke-width="3">${[0, 1, 2, 3].map(i => `<line x1="490" y1="${belt + 50 + i * 9}" x2="710" y2="${belt + 50 + i * 9}"/>`).join('')}</g>`;
+  return `<ellipse cx="600" cy="655" rx="360" ry="28" fill="#000" opacity=".35" filter="url(#blur)"/>
+    <rect x="296" y="560" width="80" height="100" rx="16" fill="#1b1d20"/><rect x="824" y="560" width="80" height="100" rx="16" fill="#1b1d20"/>
+    <path d="M 410 ${roof} L 790 ${roof} Q 815 ${roof + 4} 822 ${roof + 30} L 860 ${belt} L 300 ${belt} L 378 ${roof + 30} Q 385 ${roof + 4} 410 ${roof} Z" fill="${c}" stroke="${dark}" stroke-width="3"/>
+    ${glass}
+    <path d="M 300 ${belt} L 900 ${belt} Q 915 ${belt + 10} 918 ${belt + 50} L 914 620 Q 912 640 890 640 L 310 640 Q 288 640 286 620 L 282 ${belt + 50} Q 285 ${belt + 10} 300 ${belt} Z" fill="${c}" stroke="${dark}" stroke-width="3"/>
+    <path d="M 286 ${belt + 120} L 914 ${belt + 120}" stroke="${dark}" stroke-width="3"/>
+    <path d="M 336 ${belt - 34} l -56 -8 l -6 30 l 60 6 z" fill="${dark}"/><path d="M 864 ${belt - 34} l 56 -8 l 6 30 l -60 6 z" fill="${dark}"/>
+    ${lights}
+    ${plate(600, back ? belt + 104 : belt + 132, d.plate)}
+    <rect x="300" y="618" width="600" height="18" rx="8" fill="#2a2d31"/>`;
+}
+
+function bikeSide(d) {
+  const c = colourOf(d), dark = shade(c, -0.22);
+  return `<ellipse cx="600" cy="672" rx="360" ry="22" fill="#000" opacity=".35" filter="url(#blur)"/>
+    ${wheelSide(380, 590, 92)}${wheelSide(830, 590, 92)}
+    <path d="M 380 590 L 520 470 L 690 470 L 830 590" fill="none" stroke="#2b2f34" stroke-width="16" stroke-linejoin="round"/>
+    <path d="M 430 560 L 610 575 Q 640 578 650 560" fill="none" stroke="#9aa0a6" stroke-width="14" stroke-linecap="round"/>
+    <path d="M 470 470 Q 500 400 600 400 L 700 405 Q 720 430 690 470 Z" fill="${c}" stroke="${dark}" stroke-width="4"/>
+    <path d="M 330 420 L 520 410 Q 540 412 548 432 L 520 452 L 340 452 Q 318 440 330 420 Z" fill="#1f2328"/>
+    <path d="M 300 455 L 470 452 L 470 490 L 330 496 Q 300 486 300 455 Z" fill="${c}" stroke="${dark}" stroke-width="4"/>
+    <path d="M 700 400 L 790 330 L 830 590" fill="none" stroke="#3b4047" stroke-width="14" stroke-linecap="round"/>
+    <path d="M 735 360 L 820 300 L 870 350 L 800 410 Z" fill="${c}" stroke="${dark}" stroke-width="4"/>
+    <path d="M 860 350 L 892 360 L 878 384 L 848 372 Z" fill="#fff8dc" stroke="#6b7280" stroke-width="3"/>
+    <path d="M 780 300 L 760 260 M 780 300 L 740 300" stroke="#2b2f34" stroke-width="9" stroke-linecap="round"/>
+    <path d="M 296 456 L 280 470" stroke="#c81e1e" stroke-width="12" stroke-linecap="round"/>`;
+}
+
+function bikeFront(d, back) {
+  const c = colourOf(d), dark = shade(c, -0.22);
+  return `<ellipse cx="600" cy="676" rx="190" ry="22" fill="#000" opacity=".35" filter="url(#blur)"/>
+    <rect x="566" y="500" width="68" height="176" rx="26" fill="#1b1d20"/>
+    ${back
+      ? `<path d="M 500 380 L 700 380 L 680 470 L 520 470 Z" fill="${c}" stroke="${dark}" stroke-width="4"/><rect x="520" y="340" width="160" height="44" rx="18" fill="#1f2328"/>
+         <rect x="545" y="410" width="110" height="30" rx="8" fill="#c81e1e" stroke="#7f1d1d" stroke-width="3"/>${plate(600, 520, d.plate, 200, 54)}`
+      : `<path d="M 500 330 L 700 330 L 680 470 L 520 470 Z" fill="${c}" stroke="${dark}" stroke-width="4"/>
+         <path d="M 545 360 L 655 360 L 640 420 L 560 420 Z" fill="#fff8dc" stroke="#6b7280" stroke-width="3"/>
+         <rect x="580" y="470" width="14" height="110" fill="#9aa0a6"/><rect x="606" y="470" width="14" height="110" fill="#9aa0a6"/>`}
+    <path d="M 420 300 L 780 300" stroke="#2b2f34" stroke-width="14" stroke-linecap="round"/>
+    <path d="M 440 300 L 410 240 M 760 300 L 790 240" stroke="#2b2f34" stroke-width="8"/>
+    <ellipse cx="406" cy="230" rx="26" ry="16" fill="#2b2f34"/><ellipse cx="794" cy="230" rx="26" ry="16" fill="#2b2f34"/>`;
+}
+
+function vehicle(d, k) {
+  const bike = bodyType(d) === 'bike';
+  if (k === 'car_front') return scene(bike ? bikeFront(d, false) : carFront(d, false), { lines: '<line x1="250" y1="800" x2="340" y2="490"/><line x1="950" y1="800" x2="860" y2="490"/>' });
+  if (k === 'car_back')  return scene(bike ? bikeFront(d, true) : carFront(d, true), { lines: '<line x1="250" y1="800" x2="340" y2="490"/><line x1="950" y1="800" x2="860" y2="490"/>' });
+  const side = bike ? bikeSide(d) : carSide(d);
+  return scene(k === 'car_left' ? `<g transform="translate(1200 0) scale(-1 1)">${side}</g>` : side);
+}
+
+/* ===================================================== documents ===================================================== */
+const WM = (txt = 'SAMPLE · NOT A REAL DOCUMENT') => `<div class="wm"><span>SAMPLE</span><small>${txt} — generated demo data for the Crab e-hailing school project</small></div>`;
+function qr(seed) { return `<div class="qr">${Array.from({ length: 121 }, (_, i) => `<i class="${seeded(seed + i * 7) > .5 ? '' : 'o'}"></i>`).join('')}</div>`; }
+
+function puspakom(d, i) {
+  const inspected = addDays(TODAY, -(30 + Math.floor(seeded(i + 3) * 150))), valid = addDays(inspected, 365);
+  const city = cityOf(d), centre = city === 'Kota Kinabalu' ? 'Inspection Centre, Kota Kinabalu (Sample)' : 'Inspection Centre, Shah Alam (Sample)';
+  const checks = ['Brakes & handbrake', 'Steering & suspension', 'Tyres & wheels', 'Headlamps & signals', 'Windscreen & wipers', 'Seat belts', 'Exhaust emission', 'Horn & mirrors', 'Body & chassis', 'Speedometer'];
+  return `<div class="page">${WM()}
+    <div class="doc-head"><div class="emblem">VEHICLE<br>INSPECTION<br>SAMPLE</div>
+      <div><h1>SIJIL PEMERIKSAAN KENDERAAN</h1><h2>Vehicle Inspection Certificate · E-Hailing Vehicle (PUSPAKOM inspection — sample)</h2></div>
+      <div class="no">Certificate No.<strong>PSP-${code(i + 11, 2, 'ABCDEFGHJKLMNPRSTUVWXYZ')}${code(i + 12, 8, '0123456789')}</strong></div></div>
+    <div class="section"><h3>Butiran Kenderaan · Vehicle details</h3><table class="kv">
+      <tr><td class="k">No. Pendaftaran<span class="bm">Registration no.</span></td><td class="mono"><strong>${esc(d.plate)}</strong></td></tr>
+      <tr><td class="k">Buatan / Model<span class="bm">Make / model</span></td><td>${esc(d.model)}${d.type === 'bike' ? ' (motorcycle)' : ''}</td></tr>
+      <tr><td class="k">Warna / Tahun<span class="bm">Colour / year</span></td><td>${esc(d.vehicle_color)} · ${esc(d.vehicle_year)}</td></tr>
+      <tr><td class="k">No. Casis<span class="bm">Chassis no.</span></td><td class="mono">${code(i + 21, 17, 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789')}</td></tr>
+      <tr><td class="k">No. Enjin<span class="bm">Engine no.</span></td><td class="mono">${code(i + 31, 3, 'ABCDEFGHJKLMNPRSTUVWXYZ')}${code(i + 32, 7, '0123456789')}</td></tr>
+      <tr><td class="k">Pemilik / Pemandu<span class="bm">Owner / driver</span></td><td>${esc(d.name.toUpperCase())}<br><span class="mono">${esc(d.ic_no)}</span></td></tr></table></div>
+    <div class="section"><h3>Keputusan Pemeriksaan · Inspection results</h3>
+      <div class="checks">${checks.map(c => `<div><span>${c}</span><span class="ok">✔ LULUS</span></div>`).join('')}</div></div>
+    <div class="section"><h3>Pengesahan · Validity</h3><table class="kv">
+      <tr><td class="k">Tarikh Pemeriksaan<span class="bm">Inspection date</span></td><td>${fmt(inspected)}</td></tr>
+      <tr><td class="k">Sah Sehingga<span class="bm">Valid until</span></td><td><strong>${fmt(valid)}</strong></td></tr>
+      <tr><td class="k">Pusat Pemeriksaan<span class="bm">Inspection centre</span></td><td>${centre}</td></tr></table></div>
+    <div class="result"><big>LULUS</big><span>PASSED — vehicle fit for e-hailing service</span></div>
+    <div class="sign"><div>${qr(i * 13)}</div>
+      <div><div class="scribble">R. Hamzah</div><div class="line">Pegawai Pemeriksa · Inspecting officer (sample)</div></div></div>
+    <div class="foot">This is a SAMPLE certificate generated for demonstration only. It is not issued by PUSPAKOM or any government agency and has no legal value.</div>
+  </div>`;
+}
+
+function medical(d, i) {
+  const exam = addDays(TODAY, -(10 + Math.floor(seeded(i + 5) * 80)));
+  const city = cityOf(d), clinic = city === 'Kota Kinabalu' ? 'Klinik Sihat Sejahtera (Sample), Kota Kinabalu' : 'Klinik Sihat Sejahtera (Sample), Shah Alam';
+  const h = d.gender === 'female' ? 152 + Math.floor(seeded(i) * 14) : 163 + Math.floor(seeded(i) * 16);
+  const w = Math.round(h - 100 + (seeded(i + 1) * 16 - 4)), bmi = (w / ((h / 100) ** 2)).toFixed(1);
+  const bp = `${112 + Math.floor(seeded(i + 2) * 18)}/${72 + Math.floor(seeded(i + 4) * 12)}`;
+  return `<div class="page medical">${WM()}
+    <div class="doc-head"><div class="emblem" style="border-color:#1d4ed8;color:#1d4ed8">✚<br>SAMPLE<br>CLINIC</div>
+      <div><h1>LAPORAN PEMERIKSAAN PERUBATAN</h1><h2>Medical Examination Report · PSV / E-Hailing Driver</h2><h2 style="font-size:13px">${clinic}</h2></div>
+      <div class="no">Report No.<strong>MED-${code(i + 41, 6, '0123456789')}</strong></div></div>
+    <div class="section"><h3>Butiran Pemohon · Applicant</h3><table class="kv">
+      <tr><td class="k">Nama<span class="bm">Name</span></td><td><strong>${esc(d.name.toUpperCase())}</strong></td></tr>
+      <tr><td class="k">No. Kad Pengenalan<span class="bm">IC no.</span></td><td class="mono">${esc(d.ic_no)}</td></tr>
+      <tr><td class="k">Tarikh Lahir / Umur<span class="bm">Date of birth / age</span></td><td>${fmt(new Date(d.date_of_birth))} · ${age(d)} years</td></tr>
+      <tr><td class="k">Jantina<span class="bm">Gender</span></td><td>${d.gender === 'female' ? 'Perempuan / Female' : 'Lelaki / Male'}</td></tr>
+      <tr><td class="k">Tarikh Pemeriksaan<span class="bm">Date of examination</span></td><td>${fmt(exam)}</td></tr></table></div>
+    <div class="section"><h3>Pemeriksaan · Examination</h3><table class="kv">
+      <tr><td class="k">Tinggi / Berat / BMI<span class="bm">Height / weight / BMI</span></td><td>${h} cm · ${w} kg · ${bmi}</td></tr>
+      <tr><td class="k">Tekanan Darah / Nadi<span class="bm">Blood pressure / pulse</span></td><td>${bp} mmHg · ${66 + Math.floor(seeded(i + 6) * 18)} /min</td></tr>
+      <tr><td class="k">Penglihatan<span class="bm">Visual acuity (with correction)</span></td><td>Right 6/6 · Left 6/${seeded(i + 7) > .7 ? 9 : 6}</td></tr>
+      <tr><td class="k">Penglihatan Warna<span class="bm">Colour vision (Ishihara)</span></td><td class="ok">Normal</td></tr>
+      <tr><td class="k">Pendengaran<span class="bm">Hearing</span></td><td class="ok">Normal</td></tr>
+      <tr><td class="k">Jantung & Paru-paru<span class="bm">Heart & lungs</span></td><td class="ok">Normal</td></tr>
+      <tr><td class="k">Saringan Dadah (Urin)<span class="bm">Urine drug screen</span></td><td class="ok">Negative</td></tr>
+      <tr><td class="k">Gula Dalam Urin<span class="bm">Urine glucose</span></td><td class="ok">Negative</td></tr></table></div>
+    <div class="result" style="border-color:#1d4ed8;color:#1d4ed8"><big>LAYAK</big><span>FIT — medically fit to drive a public service vehicle</span></div>
+    <div class="sign"><div class="stamp">KLINIK SIHAT<br>SEJAHTERA<br>— SAMPLE —</div>
+      <div><div class="scribble">Dr. Farid H.</div><div class="line">Dr. Farid Hakim, MBBS · Registered medical practitioner (sample)</div></div></div>
+    <div class="foot">This is a SAMPLE medical report generated for demonstration only. The clinic and doctor are fictional and the report has no medical or legal value.</div>
+  </div>`;
+}
+
+function psv(d, i) {
+  const issued = addDays(TODAY, -(200 + Math.floor(seeded(i + 8) * 300))), valid = addDays(issued, 730 + 365 * Math.floor(seeded(i + 9) * 2));
+  const fem = d.gender === 'female', skin = ['#c68b59', '#a8693f', '#e0ac69', '#8d5524'][i % 4];
+  const veil = fem && /nor|hidayah|siti|nurul|farah/i.test(d.name);
+  const person = veil
+    ? `<div class="hijab" style="background:#334155"></div><div class="head" style="background:${skin};top:60px;width:84px;height:100px"></div><div class="shoulders" style="background:#334155"></div>`
+    : `<div class="hair"${fem ? ' style="height:150px;border-radius:50% 50% 20% 20%;top:26px;width:124px"' : ''}></div><div class="shoulders" style="background:${fem ? '#7c3aed' : '#1e3a8a'}"></div><div class="head" style="background:${skin};top:58px;height:96px;width:90px"></div>`;
+  return `<div class="desk"><div class="card">${WM('SAMPLE · NOT A REAL LICENCE')}
+    <div class="band"><div class="emblem">PSV<br>SAMPLE</div><div><h1>LESEN MEMANDU KENDERAAN PERKHIDMATAN AWAM</h1><p>Public Service Vehicle (PSV) Driving Licence · Malaysia · SAMPLE</p></div></div>
+    <div class="body"><div class="photo">${person}</div>
+      <div class="fields">
+        <div class="wide">Nama / Name<strong>${esc(d.name.toUpperCase())}</strong></div>
+        <div>No. Kad Pengenalan / IC no.<strong class="mono">${esc(d.ic_no)}</strong></div>
+        <div>No. Lesen / Licence no.<strong class="mono">PSV ${esc(d.licence.replace(/^D/, ''))}</strong></div>
+        <div>Kelas / Class<span class="class-badge">E-HAILING (EVP)</span></div>
+        <div>Kenderaan / Vehicle<strong>${d.type === 'bike' ? 'Motosikal / Motorcycle' : 'Kereta / Motorcar'}</strong></div>
+        <div>Sah Dari / Valid from<strong>${fmt(issued)}</strong></div>
+        <div>Sah Hingga / Valid until<strong>${fmt(valid)}</strong></div>
+        <div class="wide">Alamat / Address<strong style="font-size:16px">${esc(d.address)}</strong></div>
+      </div></div>
+    <div class="chip"></div></div></div>`;
+}
+
+/* ===================================================== render ===================================================== */
+const q = new URLSearchParams(location.search), d = DRIVERS[+q.get('d') || 0], k = q.get('k') || 'car_front', idx = +q.get('d') || 0;
+const out = document.getElementById('out');
+if (!d) out.textContent = 'No driver ' + q.get('d');
+else if (k.startsWith('car_')) out.innerHTML = vehicle(d, k);
+else out.innerHTML = { puspakom, medical, psv }[k](d, idx);
+const el = out.firstElementChild;
+const box = el.getBoundingClientRect();
+document.body.dataset.size = Math.round(box.width) + 'x' + Math.round(box.height);
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>
