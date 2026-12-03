@@ -918,7 +918,8 @@ a.me:hover .me-gear, a.me.active .me-gear { color: var(--brand-ink); }
 .request-list > li { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .request-main { flex: 1; min-width: 0; }
 .request-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.city-form { margin-top: 12px; }
+.service-area { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font-size: 14px; }
+.service-area > .icon { flex-shrink: 0; margin-top: 2px; color: var(--brand-ink); }
 
 /* ---------- Wallet ---------- */
 .wallet-hero { background: linear-gradient(135deg, #DC2626, #991B1B); border: 0; color: #fff; }
@@ -1729,6 +1730,7 @@ html:has(body.landing) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .city-card > * { position: relative; z-index: 1; }
 .city-top { display: flex; align-items: center; gap: 8px; color: var(--brand-ink); }
 .city-top h3 { color: var(--ink); font-size: 20px; }
+.city-count { margin-left: auto; padding: 2px 10px; border-radius: 99px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 700; }
 .city-card p { margin: 10px 0 16px; font-size: 14px; }
 .place-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .place-tags span { padding: 5px 11px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
@@ -1812,3 +1814,53 @@ html:has(body.landing) { scroll-behavior: smooth; scroll-padding-top: 76px; }
     .reveal-on .reveal { opacity: 1; translate: none; scale: none; transition: none; }
     .reveal-on .hero-copy > *, .reveal-on .trip-mock, .reveal-on .float-chip, .reveal-on .landing-nav { animation: none; }
 }
+
+/* =============================================================
+   Drivers by state — map of Malaysia on the admin dashboard (includes/state_map.php)
+   One red ramp, binned 1 / 2 / 3–4 / 5+ (validated as an ordinal ramp: monotone lightness,
+   visible steps, pale end ≥ 2:1 on the card). Dark mode uses its own steps, lighter = more.
+   ============================================================= */
+:root { --sm-0: #DEDEE3; --sm-1: #F87171; --sm-2: #DC2626; --sm-3: #B91C1C; --sm-4: #7F1D1D; }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --sm-0: #2E2E34; --sm-1: #B91C1C; --sm-2: #E5484D; --sm-3: #F87171; --sm-4: #FECACA; }
+}
+:root[data-theme="dark"] { --sm-0: #2E2E34; --sm-1: #B91C1C; --sm-2: #E5484D; --sm-3: #F87171; --sm-4: #FECACA; }
+
+.state-map-card { position: relative; }
+.sm-body { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 28px; align-items: center; }
+.sm-svg { display: block; width: 100%; height: auto; }
+.sm-link { cursor: pointer; outline: none; }
+.sm-state { stroke: var(--surface); stroke-width: 1.4; stroke-linejoin: round; transition: fill .25s ease, opacity .15s ease; }
+.sm-state.b0, .sm-swatch.b0 { fill: var(--sm-0); background: var(--sm-0); }
+.sm-state.b1, .sm-swatch.b1 { fill: var(--sm-1); background: var(--sm-1); }
+.sm-state.b2, .sm-swatch.b2 { fill: var(--sm-2); background: var(--sm-2); }
+.sm-state.b3, .sm-swatch.b3 { fill: var(--sm-3); background: var(--sm-3); }
+.sm-state.b4, .sm-swatch.b4 { fill: var(--sm-4); background: var(--sm-4); }
+.sm-hovering .sm-state { opacity: .5; }
+.sm-hovering .sm-link.on .sm-state { opacity: 1; }
+.sm-outline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; pointer-events: none; opacity: 0; }
+.sm-outline.on { opacity: 1; }
+.sm-badges { pointer-events: none; }
+.sm-badge rect { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.sm-badge text { fill: var(--ink); font: 700 15px/1 Inter, "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.sm-badge-name { font-weight: 600; fill: var(--ink-2); }
+.sm-leader { stroke: var(--muted); stroke-width: 1.5; }
+.sm-dot { fill: var(--ink-2); }
+.sm-divider { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 4 6; }
+.sm-region { fill: var(--muted); font: 600 15px/1 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; }
+.sm-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; margin: 12px 0 0; padding: 0; font-size: 12px; color: var(--ink-2); }
+.sm-legend li { display: flex; align-items: center; gap: 6px; }
+.sm-legend li:first-child::after { content: ""; width: 1px; height: 14px; margin-left: 10px; background: var(--line); }
+.sm-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+.sm-credit { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); }
+.sm-side .sub-head { margin-top: 0; }
+.sm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.sm-list a { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 4px 8px; border-radius: 8px; font-size: 13.5px; color: var(--ink); }
+.sm-list a:hover, .sm-list li.on a, .sm-list a:focus-visible { background: var(--line-soft); outline: none; }
+.sm-value { font-variant-numeric: tabular-nums; }
+.tooltip .tip-sub { display: block; margin-top: 2px; opacity: .75; }
+@media (max-width: 960px) {
+    .sm-body { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .sm-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
+}
+@media (max-width: 520px) { .sm-list { grid-template-columns: 1fr; } .sm-badges, .sm-region { display: none; } }

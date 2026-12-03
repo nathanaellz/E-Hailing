@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__ . '/validation.php';
+require_once __DIR__ . '/states.php';
 
 const VEHICLE_TYPES = ['car' => 'Crab Car', 'premium' => 'Crab Premium', 'bike' => 'Crab Bike'];
 const DRIVER_GENDERS = ['male' => 'Male', 'female' => 'Female'];
@@ -17,8 +18,8 @@ const DRIVER_GENDERS = ['male' => 'Male', 'female' => 'Female'];
 /** Youngest age a driver can be (Malaysia's e-hailing / PSV rules require 21). */
 const MIN_DRIVER_AGE = 21;
 
-/** Fields a driver can update immediately. */
-const DRIVER_FREE_FIELDS = ['email', 'phone', 'address', 'emergency_name', 'emergency_phone'];
+/** Fields a driver can update immediately. 'state' is where they get ride requests (includes/states.php). */
+const DRIVER_FREE_FIELDS = ['email', 'phone', 'state', 'address', 'emergency_name', 'emergency_phone'];
 
 /** Fields that need admin approval once the driver is approved. */
 const DRIVER_IDENTITY_FIELDS = ['name', 'ic_no', 'date_of_birth', 'gender'];   // keep ic_no before date_of_birth/gender (they're checked against it)
@@ -37,7 +38,7 @@ function driver_field_label(string $field): string
     static $labels = [
         'name' => 'Full name', 'ic_no' => 'IC number (MyKad)', 'date_of_birth' => 'Date of birth', 'gender' => 'Gender',
         'email' => 'Email', 'phone' => 'Phone',
-        'address' => 'Home address', 'emergency_name' => 'Emergency contact', 'emergency_phone' => 'Emergency phone',
+        'state' => 'State', 'address' => 'Home address', 'emergency_name' => 'Emergency contact', 'emergency_phone' => 'Emergency phone',
         'license_no' => 'Driving licence no.', 'license_expiry' => 'Licence expiry', 'vehicle_type' => 'Service type',
         'vehicle_model' => 'Vehicle make & model', 'plate_no' => 'Plate number', 'vehicle_color' => 'Colour',
         'vehicle_year' => 'Year of manufacture',
@@ -54,6 +55,7 @@ function driver_field_display(string $field, $value): string
         case 'license_expiry': return date('d M Y', strtotime($value));
         case 'date_of_birth':  return date('d M Y', strtotime($value));
         case 'gender':         return DRIVER_GENDERS[$value] ?? (string)$value;
+        case 'state':          return state_label($value);
         default:               return (string)$value;
     }
 }
@@ -171,6 +173,10 @@ function validate_driver_input(array $input, array $fields, ?int $driverId = nul
                 $icGender = isset($clean['ic_no']) && !isset($errors['ic_no']) ? ic_gender($clean['ic_no']) : null;
                 if (!isset(DRIVER_GENDERS[$v])) $errors[$f] = 'Choose your gender.';
                 elseif ($icGender && $icGender !== $v) $errors[$f] = 'This doesn\'t match your IC number (its last digit is odd for male, even for female).';
+                break;
+
+            case 'state':
+                if (!isset(STATES[$v])) $errors[$f] = 'Choose the state you\'ll drive in.';
                 break;
 
             case 'address':

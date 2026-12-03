@@ -275,6 +275,134 @@ const DRIVERS = [
         "plate": "BQF 7712",
         "vehicle_color": "Grey",
         "vehicle_year": "2019"
+    },
+    {
+        "name": "Teoh Wei Ming",
+        "slug": "teoh-wei-ming",
+        "email": "teoh.wei.ming@crabdriver.com",
+        "ic_no": "880917-07-5521",
+        "date_of_birth": "1988-09-17",
+        "gender": "male",
+        "address": "No. 12, Jalan Burma, 10350 George Town, Pulau Pinang",
+        "town": "George Town",
+        "licence": "D30418827",
+        "type": "car",
+        "model": "Perodua Bezza",
+        "plate": "PQR 5528",
+        "vehicle_color": "Grey",
+        "vehicle_year": "2020"
+    },
+    {
+        "name": "Nurul Huda Kamal",
+        "slug": "nurul-huda-kamal",
+        "email": "nurul.huda@crabdriver.com",
+        "ic_no": "950302-01-6244",
+        "date_of_birth": "1995-03-02",
+        "gender": "female",
+        "address": "No. 8, Jalan Harimau, Taman Century, 80250 Johor Bahru, Johor",
+        "town": "Johor Bahru",
+        "licence": "D52260931",
+        "type": "car",
+        "model": "Proton Persona",
+        "plate": "JTV 3307",
+        "vehicle_color": "Blue",
+        "vehicle_year": "2022"
+    },
+    {
+        "name": "Muthu Krishnan",
+        "slug": "muthu-krishnan",
+        "email": "muthu.krishnan@crabdriver.com",
+        "ic_no": "860611-08-5113",
+        "date_of_birth": "1986-06-11",
+        "gender": "male",
+        "address": "No. 21, Jalan Sultan Iskandar, 30000 Ipoh, Perak",
+        "town": "Ipoh",
+        "licence": "D41877206",
+        "type": "premium",
+        "model": "Toyota Camry",
+        "plate": "AKC 7712",
+        "vehicle_color": "Black",
+        "vehicle_year": "2019"
+    },
+    {
+        "name": "Tan Mei Ling",
+        "slug": "tan-mei-ling",
+        "email": "tan.mei.ling@crabdriver.com",
+        "ic_no": "920725-04-5086",
+        "date_of_birth": "1992-07-25",
+        "gender": "female",
+        "address": "No. 5, Jalan Merdeka, 75000 Melaka",
+        "town": "Melaka",
+        "licence": "D63390154",
+        "type": "car",
+        "model": "Perodua Axia",
+        "plate": "MDA 2214",
+        "vehicle_color": "Red",
+        "vehicle_year": "2021"
+    },
+    {
+        "name": "Jonathan Jugah",
+        "slug": "jonathan-jugah",
+        "email": "jonathan.jugah@crabdriver.com",
+        "ic_no": "900130-13-5427",
+        "date_of_birth": "1990-01-30",
+        "gender": "male",
+        "address": "No. 30, Jalan Padungan, 93100 Kuching, Sarawak",
+        "town": "Kuching",
+        "licence": "D74125593",
+        "type": "car",
+        "model": "Toyota Vios",
+        "plate": "QAA 6619",
+        "vehicle_color": "White",
+        "vehicle_year": "2020"
+    },
+    {
+        "name": "Faris Iskandar",
+        "slug": "faris-iskandar",
+        "email": "faris.iskandar@crabdriver.com",
+        "ic_no": "980404-06-5291",
+        "date_of_birth": "1998-04-04",
+        "gender": "male",
+        "address": "No. 17, Jalan Beserah, 25300 Kuantan, Pahang",
+        "town": "Kuantan",
+        "licence": "D85003317",
+        "type": "bike",
+        "model": "Yamaha NVX",
+        "plate": "CEH 4821",
+        "vehicle_color": "Blue",
+        "vehicle_year": "2022"
+    },
+    {
+        "name": "Amirul Hakim",
+        "slug": "amirul-hakim",
+        "email": "amirul.hakim@crabdriver.com",
+        "ic_no": "940812-02-5379",
+        "date_of_birth": "1994-08-12",
+        "gender": "male",
+        "address": "No. 3, Jalan Langgar, 05460 Alor Setar, Kedah",
+        "town": "Alor Setar",
+        "licence": "D29944760",
+        "type": "car",
+        "model": "Proton Iriz",
+        "plate": "KEL 1906",
+        "vehicle_color": "Orange",
+        "vehicle_year": "2018"
+    },
+    {
+        "name": "Wan Nur Aisyah",
+        "slug": "wan-nur-aisyah",
+        "email": "wan.nur.aisyah@crabdriver.com",
+        "ic_no": "970219-11-5302",
+        "date_of_birth": "1997-02-19",
+        "gender": "female",
+        "address": "No. 14, Jalan Sultan Zainal Abidin, 20000 Kuala Terengganu, Terengganu",
+        "town": "Kuala Terengganu",
+        "licence": "D18867432",
+        "type": "car",
+        "model": "Perodua Myvi",
+        "plate": "TBN 7340",
+        "vehicle_color": "White",
+        "vehicle_year": "2023"
     }
 ];
 /*END DATA*/
@@ -300,7 +428,8 @@ function bodyType(d) {
   if (/x50|ativa|x70|cr-v|hr-v/.test(m)) return 'suv';
   return 'sedan';
 }
-function cityOf(d) { return /kota kinabalu|sabah/i.test(d.address || '') ? 'Kota Kinabalu' : 'Selangor'; }
+// Town for the inspection centre / clinic: the driver's own "town", else from the address
+function cityOf(d) { return d.town || (/kota kinabalu|sabah/i.test(d.address || '') ? 'Kota Kinabalu' : 'Shah Alam'); }
 function age(d) { const b = new Date(d.date_of_birth); let a = TODAY.getFullYear() - b.getFullYear(); if (TODAY < new Date(TODAY.getFullYear(), b.getMonth(), b.getDate())) a--; return a; }
 
 /* ===================================================== vehicles ===================================================== */
@@ -436,7 +565,7 @@ function qr(seed) { return `<div class="qr">${Array.from({ length: 121 }, (_, i)
 
 function puspakom(d, i) {
   const inspected = addDays(TODAY, -(30 + Math.floor(seeded(i + 3) * 150))), valid = addDays(inspected, 365);
-  const city = cityOf(d), centre = city === 'Kota Kinabalu' ? 'Inspection Centre, Kota Kinabalu (Sample)' : 'Inspection Centre, Shah Alam (Sample)';
+  const city = cityOf(d), centre = 'Inspection Centre, ' + city + ' (Sample)';
   const checks = ['Brakes & handbrake', 'Steering & suspension', 'Tyres & wheels', 'Headlamps & signals', 'Windscreen & wipers', 'Seat belts', 'Exhaust emission', 'Horn & mirrors', 'Body & chassis', 'Speedometer'];
   return `<div class="page">${WM()}
     <div class="doc-head"><div class="emblem">VEHICLE<br>INSPECTION<br>SAMPLE</div>
@@ -464,7 +593,7 @@ function puspakom(d, i) {
 
 function medical(d, i) {
   const exam = addDays(TODAY, -(10 + Math.floor(seeded(i + 5) * 80)));
-  const city = cityOf(d), clinic = city === 'Kota Kinabalu' ? 'Klinik Sihat Sejahtera (Sample), Kota Kinabalu' : 'Klinik Sihat Sejahtera (Sample), Shah Alam';
+  const city = cityOf(d), clinic = 'Klinik Sihat Sejahtera (Sample), ' + city;
   const h = d.gender === 'female' ? 152 + Math.floor(seeded(i) * 14) : 163 + Math.floor(seeded(i) * 16);
   const w = Math.round(h - 100 + (seeded(i + 1) * 16 - 4)), bmi = (w / ((h / 100) ** 2)).toFixed(1);
   const bp = `${112 + Math.floor(seeded(i + 2) * 18)}/${72 + Math.floor(seeded(i + 4) * 12)}`;

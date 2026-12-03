@@ -79,17 +79,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     foreach (['pickup' => 'p', 'dropoff' => 'd'] as $field => $k) {
         $name = clean_address((string)($_GET[$field] ?? ''));
         $lat = $_GET[$k . 'lat'] ?? null; $lng = $_GET[$k . 'lng'] ?? null;
-        if (is_numeric($lat) && is_numeric($lng) && city_for_point((float)$lat, (float)$lng)) {
+        if (is_numeric($lat) && is_numeric($lng) && state_for_point((float)$lat, (float)$lng)) {
             $v[$field . '_lat'] = (string)(float)$lat; $v[$field . '_lng'] = (string)(float)$lng; $v[$field . '_address'] = $name;
         } elseif ($place = find_location($name)) {
             $v[$field . '_lat'] = (string)$place[1]; $v[$field . '_lng'] = (string)$place[2]; $v[$field . '_address'] = $name;
         }
     }
 }
-// Open the map on the passenger's usual city
-$s = db()->prepare('SELECT city FROM rides WHERE passenger_id = ? ORDER BY id DESC LIMIT 1');
-$s->execute([$pid]);
-$defaultCity = $s->fetchColumn() ?: 'klang_valley';
+// Open the map on the passenger's state (from their profile)
+$defaultState = isset(STATES[$p['state'] ?? '']) ? $p['state'] : 'kuala_lumpur';
 
 $cards = passenger_cards($pid);
 $usableCards = array_values(array_filter($cards, fn($c) => !card_expired($c)));
@@ -218,10 +216,10 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
 
         <div class="stack">
             <article class="card">
-                <header class="card-head"><div><h2>Where to?</h2><p class="muted">Crab is available in the Klang Valley and Kota Kinabalu</p></div></header>
+                <header class="card-head"><div><h2>Where to?</h2><p class="muted">Crab is available anywhere in Malaysia</p></div></header>
                 <div class="place-picker" data-place-picker
-                     data-areas="<?= e(json_encode(SERVICE_AREAS)) ?>" data-places="<?= e(json_encode(LOCATIONS)) ?>"
-                     data-cities="<?= e(json_encode(CITIES)) ?>" data-default-city="<?= e($defaultCity) ?>">
+                     data-geo="<?= e(json_encode(states_for_js())) ?>" data-places="<?= e(json_encode(LOCATIONS)) ?>"
+                     data-default-state="<?= e($defaultState) ?>">
                     <?php foreach (['pickup', 'dropoff'] as $field): foreach (['lat', 'lng', 'address'] as $part): ?>
                         <input type="hidden" name="<?= $field . '_' . $part ?>" value="<?= e($v[$field . '_' . $part]) ?>" data-pp-value="<?= $field . '-' . $part ?>">
                     <?php endforeach; endforeach; ?>
@@ -289,8 +287,8 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
                             <span><span class="dot <?= $field === 'pickup' ? 'start' : 'end' ?> inline"></span> <?= e($label) ?></span>
                             <select name="<?= $field ?>" required data-place="<?= $field ?>">
                                 <option value=""><?= $field === 'pickup' ? 'Where should the driver pick you up?' : 'Where are you going?' ?></option>
-                                <?php foreach (LOCATIONS as $city => $places): ?>
-                                    <optgroup label="<?= e(CITIES[$city]) ?>" data-city="<?= e($city) ?>">
+                                <?php foreach (LOCATIONS as $state => $places): ?>
+                                    <optgroup label="<?= e(state_label($state)) ?>" data-state="<?= e($state) ?>">
                                         <?php foreach ($places as $name => $_): ?>
                                             <option value="<?= e($name) ?>"<?= $v[$field] === $name ? ' selected' : '' ?>><?= e($name) ?></option>
                                         <?php endforeach; ?>

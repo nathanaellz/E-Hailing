@@ -21,11 +21,13 @@ try {
     // the landing page still works without the numbers
 }
 
-/** A few well-known places per city, for the "Where we drive" cards. */
-function landing_places(string $city, int $n = 5): array
-{
-    return array_slice(array_keys(LOCATIONS[$city] ?? []), 0, $n);
-}
+/** States for the "Where we drive" cards: Peninsular Malaysia and East Malaysia (Borneo). */
+$regions = [
+    ['title' => 'Peninsular Malaysia', 'text' => 'From Perlis to Johor, including Kuala Lumpur, Putrajaya, Penang and Langkawi.',
+     'states' => array_keys(array_filter(STATES, fn($s) => $s['land'] === 'peninsular'))],
+    ['title' => 'East Malaysia', 'text' => 'Sabah, Sarawak and Labuan on Borneo, from Kota Kinabalu to Kuching.',
+     'states' => array_keys(array_filter(STATES, fn($s) => $s['land'] !== 'peninsular'))],
+];
 
 $rideIcons = ['car' => 'rides', 'premium' => 'star', 'bike' => 'navigate'];
 $year = date('Y');
@@ -36,7 +38,7 @@ $year = date('Y');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e(APP_NAME) ?> · Rides across Malaysia</title>
-    <meta name="description" content="Crab is a Malaysian e-hailing service — safe, affordable rides in the Klang Valley and Kota Kinabalu with verified local drivers.">
+    <meta name="description" content="Crab is a Malaysian e-hailing service — safe, affordable rides in every state of Malaysia with verified local drivers.">
     <link rel="stylesheet" href="<?= e(asset('assets/css/admin.css')) ?>">
     <?= theme_head() ?>
     <script>document.documentElement.classList.add('reveal-on');   /* scroll animations (assets/js/landing.js); without JS everything just shows */</script>
@@ -79,7 +81,7 @@ $year = date('Y');
                 <div class="hero-copy">
                     <span class="eyebrow">Made in Malaysia, for Malaysians</span>
                     <h1>Get there,<br>the <em>Crab</em> way.</h1>
-                    <p class="lead">Safe, affordable rides from the Klang Valley to Kota Kinabalu, with verified local drivers you can see, track and rate.</p>
+                    <p class="lead">Safe, affordable rides anywhere in Malaysia, from Perlis to Sabah, with verified local drivers you can see, track and rate.</p>
                     <div class="hero-ctas">
                         <a class="btn btn-primary btn-lg" href="<?= e(url('passenger/register.php')) ?>">Book your first ride <?= icon('arrow', 18) ?></a>
                         <a class="btn btn-ghost btn-lg" href="<?= e(url('driver/register.php')) ?>">Become a driver</a>
@@ -117,7 +119,7 @@ $year = date('Y');
         <!-- Live numbers -->
         <section class="landing-stats" aria-label="Crab in numbers">
             <div class="landing-wrap stats-grid">
-                <div><strong><?= count(CITIES) ?></strong><span>cities served</span></div>
+                <div><strong><?= count(STATES) ?></strong><span>states &amp; territories</span></div>
                 <div><strong><?= number_format((int)$stats['drivers']) ?></strong><span>verified drivers</span></div>
                 <div><strong><?= number_format((int)$stats['rides']) ?></strong><span>trips completed</span></div>
                 <div><strong><?= $stats['rating'] !== null ? e(number_format((float)$stats['rating'], 1)) . ' ★' : '—' ?></strong><span>average trip rating</span></div>
@@ -132,7 +134,7 @@ $year = date('Y');
                     <h2>Rides that feel local, because they are.</h2>
                     <p>Crab started with a simple idea: getting around a Malaysian city shouldn't mean haggling over fares, waiting without knowing when your ride will come, or getting into a car you know nothing about.</p>
                     <p>So we built an e-hailing service around three promises: <strong>you always know the price before you ride</strong>, <strong>you always know who's driving you</strong>, and <strong>help is one tap away</strong> if anything goes wrong. Every Crab driver is a local who has been checked by our team, and every ride can be tracked from pick-up to drop-off.</p>
-                    <p>Today Crab connects passengers and drivers in the Klang Valley and Kota Kinabalu, and we're just getting started.</p>
+                    <p>Today Crab connects passengers and drivers in all 13 states and 3 federal territories, from the peninsula to Borneo.</p>
                 </div>
                 <div class="mission-cards">
                     <article>
@@ -226,16 +228,16 @@ $year = date('Y');
             <div class="landing-wrap">
                 <div class="section-head">
                     <span class="eyebrow">Where we drive</span>
-                    <h2>Two cities, one Crab</h2>
-                    <p class="muted">Trips start and end inside the same city.</p>
+                    <h2>Anywhere in Malaysia</h2>
+                    <p class="muted">Book a ride in any state. Trips can cross state borders, up to <?= MAX_TRIP_KM ?> km, as long as you don't need to cross the sea.</p>
                 </div>
                 <div class="city-cards">
-                    <?php foreach (CITIES as $key => $name): ?>
-                        <article class="city-card <?= e($key) ?>">
-                            <div class="city-top"><?= icon('pin', 20) ?><h3><?= e($name) ?></h3></div>
-                            <p class="muted"><?= $key === 'kota_kinabalu' ? 'Sabah\'s capital, from the city centre and the airport to the suburbs around it.' : 'Kuala Lumpur, Petaling Jaya, Putrajaya, KLIA and the towns between them.' ?></p>
+                    <?php foreach ($regions as $i => $region): ?>
+                        <article class="city-card">
+                            <div class="city-top"><?= icon('pin', 20) ?><h3><?= e($region['title']) ?></h3><span class="city-count"><?= count($region['states']) ?></span></div>
+                            <p class="muted"><?= e($region['text']) ?></p>
                             <div class="place-tags">
-                                <?php foreach (landing_places($key) as $p): ?><span><?= e($p) ?></span><?php endforeach; ?>
+                                <?php foreach ($region['states'] as $key): ?><span><?= e(STATES[$key]['label']) ?></span><?php endforeach; ?>
                             </div>
                         </article>
                     <?php endforeach; ?>
@@ -249,7 +251,7 @@ $year = date('Y');
                 <div>
                     <span class="eyebrow">Drive with Crab</span>
                     <h2>Earn on your own schedule</h2>
-                    <p>Go online when it suits you, accept the requests you want, and keep track of every ringgit in your earnings dashboard. When a passenger uses a voucher, Crab pays the discount, so you still earn the full fare.</p>
+                    <p>Drive in your own state: you get ride requests that start there. Go online when it suits you, accept the requests you want, and keep track of every ringgit in your earnings dashboard. When a passenger uses a voucher, Crab pays the discount, so you still earn the full fare.</p>
                     <a class="btn btn-primary btn-lg" href="<?= e(url('driver/register.php')) ?>">Apply to drive <?= icon('arrow', 18) ?></a>
                 </div>
                 <div class="req-card">
@@ -283,7 +285,7 @@ $year = date('Y');
         <div class="landing-wrap footer-grid">
             <div>
                 <a class="landing-logo" href="<?= e(url('index.php')) ?>"><?= crab_logo(28) ?><span>crab</span></a>
-                <p class="small muted">Safe, affordable e-hailing in the Klang Valley and Kota Kinabalu.</p>
+                <p class="small muted">Safe, affordable e-hailing across Malaysia.</p>
             </div>
             <nav aria-label="Footer">
                 <strong>Company</strong>

@@ -61,7 +61,7 @@ passenger_header('Receipt', 'rides');
     <dl class="facts">
         <div><dt>Paid with</dt><dd><?= e($pay ? payment_method_label($pay) : (PAYMENT_LABELS[$r['payment_method']] ?? '')) ?></dd></div>
         <div><dt>Driver</dt><dd><?= e($r['driver_name'] ?? '—') ?><?php if ($r['plate_no']): ?> <span class="plate"><?= e($r['plate_no']) ?></span><?php endif; ?></dd></div>
-        <div><dt>Trip</dt><dd>#<?= (int)$r['id'] ?> · <?= e(CITIES[$r['city']] ?? '') ?></dd></div>
+        <div><dt>Trip</dt><dd>#<?= (int)$r['id'] ?> · <?= e(state_label($r['state'])) ?></dd></div>
         <?php if ($pay && $pay['status'] === 'refunded'): ?>
             <div><dt>Refunded</dt><dd><?= e(fmt_datetime($pay['refunded_at'])) ?><small class="muted block">To your CrabPay wallet</small></dd></div>
         <?php endif; ?>

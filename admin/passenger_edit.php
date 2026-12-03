@@ -61,6 +61,7 @@ admin_header('Edit ' . $p['name'], 'passengers');
                 <?= form_field('name', 'Full name', $v['name'], $errors, ['required' => true, 'class' => 'span-2']) ?>
                 <?= form_field('email', 'Email', $v['email'], $errors, ['type' => 'email', 'required' => true]) ?>
                 <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true]) ?>
+                <?= form_field('state', 'State', $v['state'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose your state…'] + state_options()]) ?>
                 <?= form_field('date_of_birth', 'Date of birth', $v['date_of_birth'], $errors, ['type' => 'date']) ?>
                 <?= form_field('gender', 'Gender', $v['gender'] ?? '', $errors, ['type' => 'select', 'options' => GENDERS]) ?>
                 <?= form_field('preferred_payment', 'Preferred payment', $v['preferred_payment'], $errors, ['type' => 'select', 'options' => PAYMENT_METHODS, 'required' => true]) ?>

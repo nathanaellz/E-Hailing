@@ -13,8 +13,8 @@
         var balance = parseFloat(form.getAttribute('data-balance')) || 0;
 
         function findPlace(name) {
-            for (var city in locations) {
-                if (locations[city][name]) return { city: city, lat: locations[city][name][0], lng: locations[city][name][1] };
+            for (var state in locations) {
+                if (locations[state][name]) return { state: state, lat: locations[state][name][0], lng: locations[state][name][1] };
             }
             return null;
         }
@@ -41,15 +41,10 @@
         }
         function setSum(key, text) { form.querySelector('[data-sum="' + key + '"]').textContent = text; }
 
-        // Fallback list only: allow destinations in the pick-up's city
-        function limitDropoffCity() {
+        // Fallback list only: the destination can't be the pick-up itself (the server checks the rest: sea, distance)
+        function limitDropoff() {
             var pickup = form.querySelector('[data-place="pickup"]'), dropoff = form.querySelector('[data-place="dropoff"]');
             if (!pickup || !dropoff) return;
-            var from = findPlace(pickup.value);
-            dropoff.querySelectorAll('optgroup').forEach(function (g) {
-                g.disabled = !!from && g.getAttribute('data-city') !== from.city;
-            });
-            if (from && dropoff.value && (findPlace(dropoff.value) || {}).city !== from.city) dropoff.value = '';
             Array.prototype.forEach.call(dropoff.options, function (o) { o.disabled = o.value !== '' && o.value === pickup.value; });
             if (dropoff.value === pickup.value) dropoff.value = '';
         }
@@ -73,7 +68,7 @@
         }
 
         function update() {
-            limitDropoffCity();
+            limitDropoff();
             var a = point('pickup'), b = point('dropoff');
             var meta = form.querySelector('[data-trip-meta]');
             var warn = form.querySelector('[data-wallet-warning]');

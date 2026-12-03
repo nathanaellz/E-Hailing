@@ -73,6 +73,7 @@ admin_header('Edit ' . $d['name'], 'drivers');
                 <?= form_field('gender', 'Gender', $v['gender'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose…'] + DRIVER_GENDERS, 'attrs' => 'data-ic-gender']) ?>
                 <?= form_field('email', 'Email', $v['email'], $errors, ['type' => 'email', 'required' => true]) ?>
                 <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true]) ?>
+                <?= form_field('state', 'State', $v['state'] ?? '', $errors, ['type' => 'select', 'required' => true, 'class' => 'span-2', 'options' => ['' => 'Choose your state…'] + state_options(), 'help' => 'The driver gets ride requests that start in this state (KL, Selangor and Putrajaya share the Klang Valley).']) ?>
                 <?= form_field('address', 'Home address', $v['address'], $errors, ['type' => 'textarea', 'class' => 'span-2']) ?>
                 <?= form_field('emergency_name', 'Emergency contact', $v['emergency_name'], $errors) ?>
                 <?= form_field('emergency_phone', 'Emergency phone', $v['emergency_phone'], $errors, ['type' => 'tel']) ?>

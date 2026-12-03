@@ -89,6 +89,7 @@ driver_header('Settings', 'settings');
             <div class="form-grid">
                 <?= form_field('email', 'Email (used to sign in)', $v['email'], $errors, ['type' => 'email', 'required' => true, 'autocomplete' => 'email']) ?>
                 <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'placeholder' => '012-3456789']) ?>
+                <?= form_field('state', 'State', $v['state'] ?? '', $errors, ['type' => 'select', 'required' => true, 'class' => 'span-2', 'options' => ['' => 'Choose your state…'] + state_options(), 'autocomplete' => 'address-level1', 'help' => 'You get ride requests that start in this state' . (count(driver_service_states($v['state'] ?? '')) > 1 ? ' (KL, Selangor and Putrajaya drivers share the whole Klang Valley).' : '.')]) ?>
                 <?= form_field('address', 'Home address', $v['address'], $errors, ['type' => 'textarea', 'class' => 'span-2', 'autocomplete' => 'street-address']) ?>
                 <?= form_field('emergency_name', 'Emergency contact name', $v['emergency_name'], $errors, ['placeholder' => 'e.g. Siti (spouse)']) ?>
                 <?= form_field('emergency_phone', 'Emergency contact phone', $v['emergency_phone'], $errors, ['type' => 'tel', 'placeholder' => '012-3456789']) ?>

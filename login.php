@@ -122,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="login-art-inner">
             <div class="home-brand"><?= crab_logo(48) ?><span>crab</span></div>
             <h2>Get there, the Crab way.</h2>
-            <p>Safe, affordable rides across Malaysia — from the Klang Valley to Kota Kinabalu — with verified drivers you can see, track and rate.</p>
+            <p>Safe, affordable rides across Malaysia, from Perlis to Sabah, with verified drivers you can see, track and rate.</p>
             <ul class="home-points">
                 <li><?= icon('check', 18) ?> Every driver's licence and vehicle checked by our team</li>
                 <li><?= icon('check', 18) ?> See your driver's photo, car and plate before pick-up</li>

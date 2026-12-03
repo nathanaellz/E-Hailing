@@ -51,6 +51,8 @@ CREATE TABLE passengers (
   profile_photo     VARCHAR(255)  NULL,          -- path relative to project root, e.g. uploads/passengers/ab12.jpg
   date_of_birth     DATE          NULL,
   gender            ENUM('male','female') NULL,
+  state             ENUM('johor','kedah','kelantan','kuala_lumpur','labuan','melaka','negeri_sembilan','pahang','perak',
+                         'perlis','pulau_pinang','putrajaya','sabah','sarawak','selangor','terengganu') NOT NULL DEFAULT 'kuala_lumpur',   -- the state they're from (includes/states.php)
   emergency_name    VARCHAR(100)  NULL,
   emergency_phone   VARCHAR(20)   NULL,
   preferred_payment ENUM('cash','card','wallet') NOT NULL DEFAULT 'cash',
@@ -60,7 +62,8 @@ CREATE TABLE passengers (
   last_login_at     DATETIME      NULL,
   created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at        DATETIME      NULL ON UPDATE CURRENT_TIMESTAMP,
-  INDEX idx_passengers_status (status)
+  INDEX idx_passengers_status (status),
+  INDEX idx_passengers_state (state)
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------
@@ -105,12 +108,14 @@ CREATE TABLE drivers (
   status          ENUM('pending','approved','suspended','rejected') NOT NULL DEFAULT 'pending',
   status_note     VARCHAR(255)  NULL,          -- admin reason shown to the driver (rejection / suspension)
   is_online       TINYINT(1)    NOT NULL DEFAULT 0,
-  city            ENUM('klang_valley','kota_kinabalu') NOT NULL DEFAULT 'klang_valley',  -- where they take ride requests
+  state           ENUM('johor','kedah','kelantan','kuala_lumpur','labuan','melaka','negeri_sembilan','pahang','perak',
+                         'perlis','pulau_pinang','putrajaya','sabah','sarawak','selangor','terengganu') NOT NULL DEFAULT 'kuala_lumpur',  -- gets ride requests here (KL, Selangor & Putrajaya share drivers)
   rating          DECIMAL(3,2)  NULL,
   created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME      NULL ON UPDATE CURRENT_TIMESTAMP,
   INDEX idx_drivers_status (status),
-  INDEX idx_drivers_online (is_online)
+  INDEX idx_drivers_online (is_online),
+  INDEX idx_drivers_state (state)
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------
@@ -167,7 +172,8 @@ CREATE TABLE rides (
   status           ENUM('requested','accepted','ongoing','completed','cancelled') NOT NULL DEFAULT 'requested',
   rating           TINYINT UNSIGNED NULL,
   service_type     ENUM('car','premium','bike') NOT NULL DEFAULT 'car',
-  city             ENUM('klang_valley','kota_kinabalu') NOT NULL DEFAULT 'klang_valley',
+  state            ENUM('johor','kedah','kelantan','kuala_lumpur','labuan','melaka','negeri_sembilan','pahang','perak',
+                         'perlis','pulau_pinang','putrajaya','sabah','sarawak','selangor','terengganu') NOT NULL DEFAULT 'kuala_lumpur',  -- state of the pick-up point
   pickup_note      VARCHAR(120)  NULL,          -- e.g. "Main entrance, blue shirt"
   requested_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   accepted_at      DATETIME      NULL,
@@ -180,7 +186,7 @@ CREATE TABLE rides (
   CONSTRAINT fk_rides_voucher   FOREIGN KEY (voucher_id)   REFERENCES vouchers(id)   ON DELETE SET NULL,
   INDEX idx_rides_status (status),
   INDEX idx_rides_requested (requested_at),
-  INDEX idx_rides_open (status, city, service_type)
+  INDEX idx_rides_open (status, state, service_type)
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------

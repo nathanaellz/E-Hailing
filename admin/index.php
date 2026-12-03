@@ -2,6 +2,7 @@
 require __DIR__ . '/../includes/admin_auth.php';
 require __DIR__ . '/../includes/admin_layout.php';
 require __DIR__ . '/../includes/charts.php';
+require __DIR__ . '/../includes/state_map.php';
 require_admin();
 
 $pdo = db();
@@ -28,6 +29,7 @@ $drv = $pdo->query("
 
 $profileRequests = (int)$pdo->query("SELECT COUNT(*) FROM driver_change_requests WHERE status = 'pending'")->fetchColumn();
 $paxTotal = (int)$pdo->query("SELECT COUNT(*) FROM passengers")->fetchColumn();
+$driversByState = driver_counts_by_state();   // for the "Drivers by state" map
 $paxNew   = (int)$pdo->query("SELECT COUNT(*) FROM passengers WHERE created_at >= CURDATE() - INTERVAL 6 DAY")->fetchColumn();
 
 /** "+12% vs yesterday" style change chip. */
@@ -190,6 +192,10 @@ admin_header('Dashboard', 'dashboard');
         <h3 class="sub-head">Payment methods</h3>
         <?= $payShare ? share_bars($payShare) : '<p class="empty">No completed rides yet.</p>' ?>
     </article>
+</section>
+
+<section class="state-map-section">
+    <?= state_map_card($driversByState) ?>
 </section>
 
 <section class="grid-main">

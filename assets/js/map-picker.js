@@ -8,7 +8,9 @@
  *  - Saved places (Home, Work …): one tap sets the destination. Places saved without map
  *    coordinates are looked up by their address, and the pin is left for the passenger to check.
  *
- * The server re-checks everything (service area, same city, distance, fare).
+ * Crab works anywhere in Malaysia. The state of a point comes from the nearest town in the list
+ * from includes/states.php (same rules as the server). Trips can cross state borders but not the sea,
+ * and are at most MAX_TRIP_KM. The server re-checks everything (state, route, distance, fare).
  * If Leaflet can't load, the page keeps the plain list of places (the fallback).          */
 (function () {
     'use strict';
@@ -17,9 +19,9 @@
     if (!window.L) return;   // map library didn't load: keep the fallback lists
 
     var form = root.closest('form');
-    var AREAS = JSON.parse(root.getAttribute('data-areas'));
+    var GEO = JSON.parse(root.getAttribute('data-geo'));   // {states, towns, maxTown, maxTrip} from states_for_js()
+    var STATES = GEO.states;
     var PLACES = JSON.parse(root.getAttribute('data-places'));
-    var CITIES = JSON.parse(root.getAttribute('data-cities'));
     var NOMINATIM = 'https://nominatim.openstreetmap.org';
     var FIELDS = ['pickup', 'dropoff'];
     var WORD = { pickup: 'pick-up', dropoff: 'destination' };
@@ -35,10 +37,33 @@
 
     /* ---------- helpers ---------- */
     function km(aLat, aLng, bLat, bLng) { return Math.sqrt(Math.pow((aLat - bLat) * 111, 2) + Math.pow((aLng - bLng) * 111, 2)); }
-    function cityFor(lat, lng) {
-        for (var c in AREAS) if (km(lat, lng, AREAS[c].lat, AREAS[c].lng) <= AREAS[c].radius_km) return c;
+    // Same as geo_km() / nearest_state_town() in includes/states.php
+    function geoKm(aLat, aLng, bLat, bLng) {
+        var dy = (aLat - bLat) * 111, dx = (aLng - bLng) * 111 * Math.cos((aLat + bLat) / 2 * Math.PI / 180);
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+    var townCache = {};
+    function townFor(lat, lng) {   // {state, land} of the nearest town, or null (outside Malaysia / too remote)
+        var key = lat.toFixed(4) + ',' + lng.toFixed(4);
+        if (key in townCache) return townCache[key];
+        var best = null, bestKm = GEO.maxTown;
+        GEO.towns.forEach(function (t) {
+            var d = geoKm(lat, lng, t[1], t[2]);
+            if (d < bestKm) { bestKm = d; best = t; }
+        });
+        var out = best && best[0] ? { state: best[0], land: best[3] || STATES[best[0]].land } : null;
+        return (townCache[key] = out);
+    }
+    function stateFor(lat, lng) { var t = townFor(lat, lng); return t ? t.state : null; }
+    // Why a trip between two points can't be booked, or null (same as trip_route_problem() in includes/booking.php)
+    function routeProblem(a, b) {
+        var ta = townFor(a.lat, a.lng), tb = townFor(b.lat, b.lng);
+        if (!ta || !tb) return null;
+        if (ta.land !== tb.land) return 'across the sea';
+        if (Math.max(1.5, km(a.lat, a.lng, b.lat, b.lng) * 1.3) > GEO.maxTrip) return 'too far';
         return null;
     }
+    var OUTSIDE = 'Crab only operates in Malaysia — move the pin to a place in Malaysia.';
     function input(field, part) { return root.querySelector('[data-pp-value="' + field + '-' + part + '"]'); }
     function getPoint(field) {
         var lat = parseFloat(input(field, 'lat').value), lng = parseFloat(input(field, 'lng').value);
@@ -68,7 +93,7 @@
 
     /* ---------- map ---------- */
     var start = getPoint('pickup') || getPoint('dropoff');
-    var home = AREAS[root.getAttribute('data-default-city')] || AREAS[Object.keys(AREAS)[0]];
+    var home = STATES[root.getAttribute('data-default-state')] || STATES.kuala_lumpur;
     var map = L.map(mapEl, { zoomControl: true, attributionControl: true })
         .setView(start ? [start.lat, start.lng] : [home.lat, home.lng], start ? 16 : home.zoom);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -120,7 +145,7 @@
     });
 
     /* ---------- address under the pin (reverse geocoding, polite + cached) ---------- */
-    var current = null;           // {lat, lng, address, city}
+    var current = null;           // {lat, lng, address, state}
     var pendingLabel = null;      // set when the user picked a search result: use its name, no lookup needed
     var cache = {}, lastRequest = 0, lookupTimer = null, lookupSeq = 0;
 
@@ -134,30 +159,33 @@
     }
 
     function showCurrent() {
-        var other = getPoint(active === 'pickup' ? 'dropoff' : 'pickup');
-        var otherCity = other ? cityFor(other.lat, other.lng) : null;
+        var otherField = active === 'pickup' ? 'dropoff' : 'pickup', other = getPoint(otherField);
+        var route = other && current.state ? routeProblem(current, other) : null;
         sheetAddr.textContent = current.address;
-        if (!current.city) {
-            sheetNote.textContent = 'Crab isn’t available here yet — we operate in the Klang Valley and Kota Kinabalu.';
+        if (!current.state) {
+            sheetNote.textContent = OUTSIDE;
             confirmBtn.disabled = true;
-        } else if (otherCity && otherCity !== current.city) {
-            sheetNote.textContent = 'Pick-up and destination must be in the same city (' + CITIES[otherCity] + ').';
+        } else if (route === 'across the sea') {
+            sheetNote.textContent = 'Your ' + WORD[otherField] + ' is across the sea from here, so it can’t be reached by car.';
+            confirmBtn.disabled = true;
+        } else if (route === 'too far') {
+            sheetNote.textContent = 'Too far from your ' + WORD[otherField] + ' — Crab trips can be up to ' + GEO.maxTrip + ' km.';
             confirmBtn.disabled = true;
         } else {
-            sheetNote.textContent = CITIES[current.city];
+            sheetNote.textContent = STATES[current.state].label;
             confirmBtn.disabled = false;
         }
     }
 
     function lookupCentre() {
         var c = map.getCenter(), lat = c.lat, lng = c.lng;
-        var city = cityFor(lat, lng);
+        var state = stateFor(lat, lng);
         var near = nearestPlace(lat, lng);
         var fallbackLabel = near ? 'Near ' + near : 'Pinned location (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
-        current = { lat: lat, lng: lng, city: city, address: pendingLabel || fallbackLabel };
+        current = { lat: lat, lng: lng, state: state, address: pendingLabel || fallbackLabel };
         if (pendingLabel) { pendingLabel = null; showCurrent(); return; }
         showCurrent();
-        if (!city) return;   // no need to look up addresses outside the service area
+        if (!state) return;   // no need to look up addresses outside Malaysia
 
         var key = lat.toFixed(4) + ',' + lng.toFixed(4);   // ~10 m
         if (cache[key]) { current.address = cache[key]; showCurrent(); return; }
@@ -222,7 +250,7 @@
         btn.type = 'button';
         btn.disabled = !ok;
         var strong = document.createElement('strong'); strong.textContent = label;
-        var small = document.createElement('small'); small.textContent = ok ? sub : sub + ' · outside Crab’s service area';
+        var small = document.createElement('small'); small.textContent = ok ? sub : sub + ' · outside Malaysia';
         btn.appendChild(strong); btn.appendChild(small);
         btn.addEventListener('click', function () {
             box.hidden = true;
@@ -250,7 +278,7 @@
         for (var c in PLACES) for (var name in PLACES[c]) {
             if (shown >= 6) break;
             if (term && name.toLowerCase().indexOf(term) === -1) continue;
-            list.appendChild(resultItem(name, CITIES[c] + ' · Popular place', PLACES[c][name][0], PLACES[c][name][1], true));
+            list.appendChild(resultItem(name, STATES[c].label + ' · Popular place', PLACES[c][name][0], PLACES[c][name][1], true));
             shown++;
         }
         if (!shown && term) list.appendChild(message('Press Search to look for “' + q.value.trim() + '” on the map.'));
@@ -265,8 +293,8 @@
         var loading = message('Searching the map…');
         list.appendChild(loading);
         var seq = ++searchSeq;
-        var area = AREAS[(current && current.city) || root.getAttribute('data-default-city')] || home;
-        var d = 0.6;   // prefer results around the current city, but allow others
+        var area = (current && current.state ? { lat: current.lat, lng: current.lng } : null) || home;
+        var d = 0.6;   // prefer results around where the map is, but allow anywhere in Malaysia
         var viewbox = [area.lng - d, area.lat + d, area.lng + d, area.lat - d].join(',');
         var wait = Math.max(0, 1100 - (Date.now() - lastRequest));
         setTimeout(function () {
@@ -280,10 +308,10 @@
                     loading.remove();
                     if (!rows.length) { list.appendChild(message('No places found for “' + term + '”. Try another name, or drag the map.')); return; }
                     rows.forEach(function (r) {
-                        var lat = parseFloat(r.lat), lng = parseFloat(r.lon), city = cityFor(lat, lng);
+                        var lat = parseFloat(r.lat), lng = parseFloat(r.lon), state = stateFor(lat, lng);
                         var label = labelFrom(r) || r.display_name;
-                        var sub = city ? CITIES[city] : (r.address && (r.address.state || r.address.city)) || 'Malaysia';
-                        list.appendChild(resultItem(label, sub, lat, lng, !!city));
+                        var sub = state ? STATES[state].label : (r.address && (r.address.country || r.address.state)) || 'Outside Malaysia';
+                        list.appendChild(resultItem(label, sub, lat, lng, !!state));
                     });
                 })
                 .catch(function () {
@@ -311,30 +339,29 @@
     }
     function savedOf(chip) { return JSON.parse(chip.getAttribute('data-pp-saved')); }
 
-    // Saved places outside the service area can't be used; the one that is the current destination is highlighted
+    // Saved places outside Malaysia can't be used; the one that is the current destination is highlighted
     function refreshChips() {
         if (!chips) return;
         var dest = getPoint('dropoff');
         chips.forEach(function (chip) {
             var s = savedOf(chip), has = s.lat !== null && s.lng !== null;
-            var outside = has && !cityFor(s.lat, s.lng);
+            var outside = has && !stateFor(s.lat, s.lng);
             chip.disabled = outside;
-            if (outside) chip.title = s.address + ' — outside Crab’s service area';
+            if (outside) chip.title = s.address + ' — outside Malaysia';
             var on = !!dest && dest.address === s.address.slice(0, 255) && (!has || km(dest.lat, dest.lng, s.lat, s.lng) < 0.05);
             chip.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
     }
 
-    // Why a point can't be used for `field` (outside the service area, other city, same spot), or null
+    // Why a point can't be used for `field` (outside Malaysia, across the sea / too far from the other point, same spot), or null
     function pointProblem(field, lat, lng, name) {
-        var city = cityFor(lat, lng);
-        if (!city) return name + ' is outside Crab’s service areas — we operate in the Klang Valley and Kota Kinabalu.';
+        var state = stateFor(lat, lng);
+        if (!state) return name + ' is outside Malaysia — Crab only operates in Malaysia.';
         var otherField = field === 'pickup' ? 'dropoff' : 'pickup', other = getPoint(otherField);
         if (!other) return null;
-        var otherCity = cityFor(other.lat, other.lng);
-        if (otherCity && otherCity !== city) {
-            return name + ' is in ' + CITIES[city] + ', but your ' + WORD[otherField] + ' is in ' + CITIES[otherCity] + '. Trips stay within one city.';
-        }
+        var route = routeProblem({ lat: lat, lng: lng }, other);
+        if (route === 'across the sea') return name + ' is across the sea from your ' + WORD[otherField] + ', so it can’t be reached by car.';
+        if (route === 'too far') return name + ' is too far from your ' + WORD[otherField] + ' — Crab trips can be up to ' + GEO.maxTrip + ' km.';
         if (km(lat, lng, other.lat, other.lng) < 0.2) return name + ' is right next to your ' + WORD[otherField] + ' — choose somewhere further away.';
         return null;
     }
@@ -454,7 +481,7 @@
                         var found = null;
                         (rows || []).some(function (r) {
                             var lat = parseFloat(r.lat), lng = parseFloat(r.lon);
-                            if (cityFor(lat, lng)) { found = { lat: lat, lng: lng }; return true; }
+                            if (stateFor(lat, lng)) { found = { lat: lat, lng: lng }; return true; }
                             return false;
                         });
                         return found;

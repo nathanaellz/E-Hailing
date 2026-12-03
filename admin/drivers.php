@@ -51,9 +51,12 @@ $statuses = ['all' => 'All', 'pending' => 'Pending', 'approved' => 'Approved', '
 $status = $_GET['status'] ?? 'all';
 if (!isset($statuses[$status])) $status = 'all';
 $q = trim((string)($_GET['q'] ?? ''));
+$state = (string)($_GET['state'] ?? '');
+if (!isset(STATES[$state])) $state = '';
 
 $where = [];
 $params = [];
+if ($state !== '') { $where[] = 'd.state = ?'; $params[] = $state; }
 if ($status === 'updates') {
     $where[] = "EXISTS (SELECT 1 FROM driver_change_requests c WHERE c.driver_id = d.id AND c.status = 'pending')";
 } elseif ($status !== 'all') {
@@ -99,10 +102,16 @@ admin_header('Drivers', 'drivers');
                class="tab<?= $status === $key ? ' active' : '' ?>"><?= e($label) ?> <span class="tab-count"><?= (int)($counts[$key] ?? 0) ?></span></a>
         <?php endforeach; ?>
     </nav>
-    <form class="search" method="get">
+    <form class="filters" method="get">
         <?php if ($status !== 'all'): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif; ?>
-        <?= icon('search', 18) ?>
-        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, phone, plate…" aria-label="Search drivers">
+        <select name="state" aria-label="Filter by state" onchange="this.form.submit()" class="select-sm">
+            <option value="">All states</option>
+            <?php foreach (STATES as $key => $st): ?><option value="<?= e($key) ?>"<?= $state === $key ? ' selected' : '' ?>><?= e($st['label']) ?></option><?php endforeach; ?>
+        </select>
+        <div class="search">
+            <?= icon('search', 18) ?>
+            <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, phone, plate…" aria-label="Search drivers">
+        </div>
     </form>
 </div>
 
@@ -110,7 +119,7 @@ admin_header('Drivers', 'drivers');
     <div class="table-wrap">
         <table class="table">
             <thead>
-            <tr><th>Driver</th><th>Vehicle</th><th>Licence</th><th class="num">Trips</th><th class="num">Earned</th><th>Rating</th><th>Status</th><th class="actions-col">Actions</th></tr>
+            <tr><th>Driver</th><th>State</th><th>Vehicle</th><th>Licence</th><th class="num">Trips</th><th class="num">Earned</th><th>Rating</th><th>Status</th><th class="actions-col">Actions</th></tr>
             </thead>
             <tbody>
             <?php foreach ($drivers as $d): ?>
@@ -121,6 +130,7 @@ admin_header('Drivers', 'drivers');
                             <div><a class="strong-link" href="<?= e(url('admin/driver.php?id=' . $d['id'])) ?>"><?= e($d['name']) ?></a><small class="muted block"><?= e($d['phone']) ?> · <?= e($d['email']) ?></small></div>
                         </div>
                     </td>
+                    <td><?= e(state_label($d['state'])) ?></td>
                     <td><?= e($d['vehicle_model']) ?><small class="muted block"><span class="plate"><?= e($d['plate_no']) ?></span> <?= e($vehicleLabels[$d['vehicle_type']] ?? $d['vehicle_type']) ?></small></td>
                     <td class="mono"><?= e($d['license_no']) ?></td>
                     <td class="num"><?= (int)$d['trips'] ?></td>
@@ -147,7 +157,7 @@ admin_header('Drivers', 'drivers');
                 </tr>
             <?php endforeach; ?>
             <?php if (!$drivers): ?>
-                <tr><td colspan="8" class="empty">No drivers match<?= $q !== '' ? ' “' . e($q) . '”' : ' this filter' ?>.</td></tr>
+                <tr><td colspan="9" class="empty">No drivers match<?= $q !== '' ? ' “' . e($q) . '”' : ' this filter' ?>.</td></tr>
             <?php endif; ?>
             </tbody>
         </table>

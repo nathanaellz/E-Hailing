@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../includes/admin_auth.php';
 require __DIR__ . '/../includes/admin_layout.php';
+require_once __DIR__ . '/../includes/states.php';
 require_admin();
 
 $pdo = db();
@@ -38,10 +39,13 @@ $statuses = ['all' => 'All', 'active' => 'Active', 'suspended' => 'Suspended'];
 $status = $_GET['status'] ?? 'all';
 if (!isset($statuses[$status])) $status = 'all';
 $q = trim((string)($_GET['q'] ?? ''));
+$state = (string)($_GET['state'] ?? '');
+if (!isset(STATES[$state])) $state = '';
 
 $where = [];
 $params = [];
 if ($status !== 'all') { $where[] = 'p.status = ?'; $params[] = $status; }
+if ($state !== '') { $where[] = 'p.state = ?'; $params[] = $state; }
 if ($q !== '') {
     $where[] = '(p.name LIKE ? OR p.email LIKE ? OR p.phone LIKE ?)';
     array_push($params, "%$q%", "%$q%", "%$q%");
@@ -81,10 +85,16 @@ admin_header('Passengers', 'passengers');
                class="tab<?= $status === $key ? ' active' : '' ?>"><?= e($label) ?> <span class="tab-count"><?= (int)($counts[$key] ?? 0) ?></span></a>
         <?php endforeach; ?>
     </nav>
-    <form class="search" method="get">
+    <form class="filters" method="get">
         <?php if ($status !== 'all'): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif; ?>
-        <?= icon('search', 18) ?>
-        <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, email, phone…" aria-label="Search passengers">
+        <select name="state" aria-label="Filter by state" onchange="this.form.submit()" class="select-sm">
+            <option value="">All states</option>
+            <?php foreach (STATES as $key => $st): ?><option value="<?= e($key) ?>"<?= $state === $key ? ' selected' : '' ?>><?= e($st['label']) ?></option><?php endforeach; ?>
+        </select>
+        <div class="search">
+            <?= icon('search', 18) ?>
+            <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search name, email, phone…" aria-label="Search passengers">
+        </div>
     </form>
 </div>
 
@@ -92,7 +102,7 @@ admin_header('Passengers', 'passengers');
     <div class="table-wrap">
         <table class="table">
             <thead>
-            <tr><th>Passenger</th><th>Phone</th><th class="num">Rides</th><th class="num">Total spent</th><th>Last ride</th><th>Status</th><th class="actions-col">Actions</th></tr>
+            <tr><th>Passenger</th><th>State</th><th>Phone</th><th class="num">Rides</th><th class="num">Total spent</th><th>Last ride</th><th>Status</th><th class="actions-col">Actions</th></tr>
             </thead>
             <tbody>
             <?php foreach ($passengers as $p): ?>
@@ -103,6 +113,7 @@ admin_header('Passengers', 'passengers');
                             <div><a class="strong-link" href="<?= e(url('admin/passenger.php?id=' . $p['id'])) ?>"><?= e($p['name']) ?></a><small class="muted block"><?= e($p['email']) ?></small></div>
                         </div>
                     </td>
+                    <td><?= e(state_label($p['state'])) ?></td>
                     <td><?= e($p['phone']) ?></td>
                     <td class="num"><?= (int)$p['rides'] ?></td>
                     <td class="num"><?= e(money($p['spent'])) ?></td>
@@ -124,7 +135,7 @@ admin_header('Passengers', 'passengers');
                 </tr>
             <?php endforeach; ?>
             <?php if (!$passengers): ?>
-                <tr><td colspan="7" class="empty">No passengers match<?= $q !== '' ? ' “' . e($q) . '”' : ' this filter' ?>.</td></tr>
+                <tr><td colspan="8" class="empty">No passengers match<?= $q !== '' ? ' “' . e($q) . '”' : ' this filter' ?>.</td></tr>
             <?php endif; ?>
             </tbody>
         </table>

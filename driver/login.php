@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="login-art-inner">
             <?= crab_logo(56) ?>
             <h2>Drive with Crab.</h2>
-            <p>Flexible hours, weekly payouts, and passengers from the Klang Valley to Kota Kinabalu.</p>
+            <p>Flexible hours, weekly payouts, and passengers in every state of Malaysia.</p>
         </div>
     </div>
 

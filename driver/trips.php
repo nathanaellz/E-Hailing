@@ -1,7 +1,8 @@
 <?php
 /**
  * Driver → Ride requests & current trip.
- *  - Online + no trip: open requests in your city for your vehicle type (refreshes itself).
+ *  - Online + no trip: open requests in your state (KL, Selangor & Putrajaya: the whole Klang Valley)
+ *    for your vehicle type (refreshes itself). The state is the one on your profile.
  *  - On a trip: start / complete (settles payment) / hand back before pick-up.
  */
 require __DIR__ . '/../includes/driver_auth.php';
@@ -22,17 +23,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'start':    $result = driver_start_trip($d, $rideId); break;
         case 'complete': $result = driver_complete_trip($d, $rideId); break;
         case 'release':  $result = driver_release_trip($d, $rideId); break;
-        case 'city':
-            $city = (string)($_POST['city'] ?? '');
-            if (isset(CITIES[$city])) {
-                if (driver_active_trip((int)$d['id'])) {
-                    $result = [false, 'Finish your current trip before changing city.'];
-                } else {
-                    db()->prepare('UPDATE drivers SET city = ?, updated_at = updated_at WHERE id = ?')->execute([$city, $d['id']]);
-                    $result = [true, 'You\'ll now get ride requests in ' . CITIES[$city] . '.'];
-                }
-            }
-            break;
         case 'online':
             if ($d['status'] === 'approved') {
                 $days = license_days_left($d['license_expiry']);
@@ -124,7 +114,7 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
     <section class="grid-main"<?= !$block ? ' data-auto-refresh="10"' : '' ?>>
         <article class="card">
             <header class="card-head">
-                <div><h2>Open requests</h2><p class="muted"><?= e(FARES[$d['vehicle_type']]['label']) ?> · <?= e(CITIES[$d['city']]) ?><?= !$block ? ' · updates automatically' : '' ?></p></div>
+                <div><h2>Open requests</h2><p class="muted"><?= e(FARES[$d['vehicle_type']]['label']) ?> · <?= e(driver_service_label($d['state'])) ?><?= !$block ? ' · updates automatically' : '' ?></p></div>
             </header>
             <?php if ($block): ?>
                 <div class="empty-state">
@@ -138,7 +128,7 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
                 <div class="empty-state">
                     <span class="searching" aria-hidden="true"></span>
                     <strong>Waiting for ride requests…</strong>
-                    <p class="muted">New <?= e(FARES[$d['vehicle_type']]['label']) ?> requests in <?= e(CITIES[$d['city']]) ?> will show up here.</p>
+                    <p class="muted">New <?= e(FARES[$d['vehicle_type']]['label']) ?> requests starting in <?= e(driver_service_label($d['state'])) ?> will show up here.</p>
                 </div>
             <?php else: ?>
                 <ul class="request-list">
@@ -170,14 +160,8 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
                 <?php if ($d['status'] === 'approved' && $d['is_online']): ?>
                     <form method="post"><?= csrf_field() ?><button class="btn btn-ghost btn-sm" name="action" value="online">Go offline</button></form>
                 <?php endif; ?>
-                <form method="post" class="city-form">
-                    <?= csrf_field() ?><input type="hidden" name="action" value="city">
-                    <label class="field"><span>I'm driving in</span>
-                        <select name="city" onchange="this.form.submit()">
-                            <?php foreach (CITIES as $key => $label): ?><option value="<?= e($key) ?>"<?= $d['city'] === $key ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
-                        </select></label>
-                    <noscript><button class="btn btn-sm btn-outline">Save</button></noscript>
-                </form>
+                <p class="service-area"><?= icon('pin', 16) ?><span>Ride requests from <strong><?= e(driver_service_label($d['state'])) ?></strong>
+                    <small class="muted block">Based on your state on your <a class="link" href="<?= e(url('driver/profile.php')) ?>">profile</a>.</small></span></p>
             </article>
             <article class="card">
                 <header class="card-head"><div><h2>Today</h2><p class="muted"><?= e(date('l, j M')) ?></p></div></header>

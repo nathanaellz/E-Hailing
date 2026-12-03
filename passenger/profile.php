@@ -71,6 +71,7 @@ passenger_header('Settings', 'settings');
                 <?= form_field('name', 'Full name', $v['name'], $errors, ['required' => true, 'autocomplete' => 'name', 'class' => 'span-2']) ?>
                 <?= form_field('email', 'Email (used to sign in)', $v['email'], $errors, ['type' => 'email', 'required' => true, 'autocomplete' => 'email']) ?>
                 <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'help' => 'Drivers call this number if they can\'t find you.']) ?>
+                <?= form_field('state', 'State', $v['state'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose your state…'] + state_options(), 'autocomplete' => 'address-level1', 'help' => 'Where you live — the booking map opens here.']) ?>
                 <?= form_field('date_of_birth', 'Date of birth', $v['date_of_birth'], $errors, ['type' => 'date', 'attrs' => 'max="' . date('Y-m-d', strtotime('-' . MIN_PASSENGER_AGE . ' years')) . '"']) ?>
                 <?= form_field('gender', 'Gender', $v['gender'] ?? '', $errors, ['type' => 'select', 'options' => GENDERS]) ?>
                 <?= form_field('preferred_payment', 'Preferred payment', $v['preferred_payment'], $errors, ['type' => 'select', 'options' => PAYMENT_METHODS, 'required' => true]) ?>

@@ -65,8 +65,7 @@ function booking_create(array $passenger, array $in): array
     [$pickup, $from, $errors['pickup']] = booking_point($in, 'pickup');
     [$dropoff, $to, $errors['dropoff']] = booking_point($in, 'dropoff');
     $errors = array_filter($errors);
-    if ($from && $to && $from[0] !== $to[0]) $errors['dropoff'] = 'Pick-up and destination must be in the same city.';
-    elseif ($from && $to && straight_km($from[1], $from[2], $to[1], $to[2]) < 0.2) $errors['dropoff'] = 'Your destination is too close to the pick-up point. Move the pin further away.';
+    if ($from && $to && $why = trip_route_problem($from, $to)) $errors['dropoff'] = $why;
     if (!isset(FARES[$type])) $errors['service_type'] = 'Choose a ride type.';
     if (mb_strlen($note) > PICKUP_NOTE_MAX) $errors['pickup_note'] = 'Keep the note under ' . PICKUP_NOTE_MAX . ' characters.';
     if (!isset(PAYMENT_LABELS[$method])) $errors['payment_method'] = 'Choose how you\'ll pay.';
@@ -110,7 +109,7 @@ function booking_create(array $passenger, array $in): array
             }
         }
         $pdo->prepare("INSERT INTO rides (passenger_id, pickup_address, dropoff_address, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng,
-                         distance_km, fare, voucher_id, voucher_code, discount, payment_method, status, service_type, city, pickup_note)
+                         distance_km, fare, voucher_id, voucher_code, discount, payment_method, status, service_type, state, pickup_note)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?)")
             ->execute([$pid, $pickup, $dropoff, $from[1], $from[2], $to[1], $to[2], $km, $fare,
                        $voucher['id'] ?? null, $voucher['code'] ?? null, $discount, $method, $type, $from[0], $note === '' ? null : $note]);
@@ -128,9 +127,9 @@ function booking_create(array $passenger, array $in): array
  * Read one trip point from the booking form.
  *  Map:      {field}_lat, {field}_lng, {field}_address  (from the map picker)
  *  Fallback: {field} = a place name from LOCATIONS       (when the map can't load)
- * The city is always worked out on the server from the coordinates.
+ * The state is always worked out on the server from the coordinates (includes/states.php).
  *
- * @return array{0: string, 1: ?array, 2: ?string} [address, [city, lat, lng] or null, error or null]
+ * @return array{0: string, 1: ?array, 2: ?string} [address, [state, lat, lng] or null, error or null]
  */
 function booking_point(array $in, string $field): array
 {
@@ -143,15 +142,31 @@ function booking_point(array $in, string $field): array
         }
         $lat = round((float)$lat, 7);
         $lng = round((float)$lng, 7);
-        $city = city_for_point($lat, $lng);
-        if (!$city) return ['', null, 'Crab isn\'t available there yet — we operate in the Klang Valley and Kota Kinabalu.'];
+        $state = state_for_point($lat, $lng);
+        if (!$state) return ['', null, 'Crab only operates in Malaysia — choose a place in Malaysia.'];
         $address = clean_address((string)($in[$field . '_address'] ?? ''));
         if ($address === '') $address = 'Pinned location (' . number_format($lat, 5) . ', ' . number_format($lng, 5) . ')';
-        return [$address, [$city, $lat, $lng], null];
+        return [$address, [$state, $lat, $lng], null];
     }
     $name = (string)($in[$field] ?? '');
     $place = find_location($name);
     return $place ? [$name, $place, null] : ['', null, "Choose your $what on the map."];
+}
+
+/**
+ * Why a trip between two points can't be booked, or null if it can.
+ * Points are [state, lat, lng]. Trips may cross state borders, but not the sea, and are at most MAX_TRIP_KM.
+ */
+function trip_route_problem(array $from, array $to): ?string
+{
+    if (land_for_point($from[1], $from[2]) !== land_for_point($to[1], $to[2])) {
+        return 'Your destination is across the sea from your pick-up point, so it can\'t be reached by car.';
+    }
+    if (straight_km($from[1], $from[2], $to[1], $to[2]) < 0.2) return 'Your destination is too close to the pick-up point. Move the pin further away.';
+    if (trip_distance_km($from[1], $from[2], $to[1], $to[2]) > MAX_TRIP_KM) {
+        return 'Crab trips can be up to ' . MAX_TRIP_KM . ' km. Choose a destination closer to your pick-up point.';
+    }
+    return null;
 }
 
 /** Passenger cancels before pick-up (requested or accepted). */
@@ -189,15 +204,17 @@ function driver_active_trip(int $driverId): ?array
     return $s->fetch() ?: null;
 }
 
-/** Open requests this driver could take: same city and service type, oldest first. */
+/** Open requests this driver could take: starting in their state (or area, e.g. the Klang Valley), same service type, oldest first. */
 function driver_open_requests(array $d): array
 {
+    $states = driver_service_states($d['state']);
+    $in = implode(',', array_fill(0, count($states), '?'));
     $s = db()->prepare("
         SELECT r.*, p.name AS passenger_name, p.profile_photo AS passenger_photo
         FROM rides r JOIN passengers p ON p.id = r.passenger_id
-        WHERE r.status = 'requested' AND r.driver_id IS NULL AND r.city = ? AND r.service_type = ?
+        WHERE r.status = 'requested' AND r.driver_id IS NULL AND r.state IN ($in) AND r.service_type = ?
         ORDER BY r.requested_at ASC LIMIT 20");
-    $s->execute([$d['city'], $d['vehicle_type']]);
+    $s->execute([...$states, $d['vehicle_type']]);
     return $s->fetchAll();
 }
 
@@ -207,9 +224,11 @@ function driver_accept(array $d, int $rideId): array
     if ($why = driver_block_reason($d)) return [false, $why];
     if (driver_active_trip((int)$d['id'])) return [false, 'Finish your current trip before accepting another.'];
 
+    $states = driver_service_states($d['state']);
+    $in = implode(',', array_fill(0, count($states), '?'));
     $s = db()->prepare("UPDATE rides SET driver_id = ?, status = 'accepted', accepted_at = NOW()
-                        WHERE id = ? AND status = 'requested' AND driver_id IS NULL AND city = ? AND service_type = ?");
-    $s->execute([$d['id'], $rideId, $d['city'], $d['vehicle_type']]);
+                        WHERE id = ? AND status = 'requested' AND driver_id IS NULL AND state IN ($in) AND service_type = ?");
+    $s->execute([$d['id'], $rideId, ...$states, $d['vehicle_type']]);
     if (!$s->rowCount()) return [false, 'Sorry — another driver took this trip, or it was cancelled.'];
     // If the passenger already had a chat for this trip (e.g. a previous driver handed it back), it moves to you.
     db()->prepare('UPDATE chat_conversations SET driver_id = ? WHERE ride_id = ?')->execute([$d['id'], $rideId]);

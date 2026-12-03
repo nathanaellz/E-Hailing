@@ -82,7 +82,7 @@ admin_header('Ride #' . $ride['id'], 'rides');
             <div><dt>Fare</dt><dd><?= e(money($ride['fare'])) ?><?php if ((float)$ride['discount'] > 0): ?><small class="muted block">Passenger paid <?= e(money((float)$ride['fare'] - (float)$ride['discount'])) ?></small><?php endif; ?></dd></div>
             <?php if ($ride['voucher_code']): ?><div><dt>Promo voucher</dt><dd><?php if ($ride['voucher_id']): ?><a class="link mono" href="<?= e(url('admin/voucher_edit.php?id=' . $ride['voucher_id'])) ?>"><?= e($ride['voucher_code']) ?></a><?php else: ?><span class="mono"><?= e($ride['voucher_code']) ?></span><?php endif; ?> · −<?= e(money($ride['discount'])) ?><small class="muted block">paid by Crab</small></dd></div><?php endif; ?>
             <div><dt>Distance</dt><dd><?= e(number_format($ride['distance_km'], 1)) ?> km</dd></div>
-            <div><dt>Ride type</dt><dd><?= e(FARES[$ride['service_type']]['label'] ?? $ride['service_type']) ?> · <?= e(CITIES[$ride['city']] ?? '') ?></dd></div>
+            <div><dt>Ride type</dt><dd><?= e(FARES[$ride['service_type']]['label'] ?? $ride['service_type']) ?> · <?= e(state_label($ride['state'])) ?></dd></div>
             <div><dt>Completed</dt><dd><?= e(fmt_datetime($ride['completed_at'])) ?></dd></div>
             <?php if ($ride['cancelled_by']): ?><div><dt>Cancelled</dt><dd><?= e(fmt_datetime($ride['cancelled_at'])) ?><small class="muted block">by <?= e($ride['cancelled_by'] === 'system' ? 'system (no driver found)' : $ride['cancelled_by']) ?></small></dd></div><?php endif; ?>
             <?php if ($ride['pickup_note']): ?><div><dt>Pick-up note</dt><dd>“<?= e($ride['pickup_note']) ?>”</dd></div><?php endif; ?>

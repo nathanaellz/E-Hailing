@@ -11,7 +11,7 @@ if (current_driver()) {
     redirect('driver/index.php');
 }
 
-$fields = array_merge(['name', 'ic_no', 'date_of_birth', 'gender', 'email', 'phone'], DRIVER_VEHICLE_FIELDS);
+$fields = array_merge(['name', 'ic_no', 'date_of_birth', 'gender', 'email', 'phone', 'state'], DRIVER_VEHICLE_FIELDS);
 $v = array_fill_keys($fields, '');
 $v['vehicle_type'] = 'car';
 $errors = [];
@@ -97,6 +97,7 @@ $heldDocs = $_SESSION['reg_docs'] ?? [];
                     <?= form_field('date_of_birth', 'Date of birth', $v['date_of_birth'] ?? '', $errors, ['type' => 'date', 'required' => true, 'attrs' => 'max="' . date('Y-m-d', strtotime('-' . MIN_DRIVER_AGE . ' years')) . '" data-ic-dob', 'help' => 'Filled in from your IC number.']) ?>
                     <?= form_field('gender', 'Gender', $v['gender'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose…'] + DRIVER_GENDERS, 'attrs' => 'data-ic-gender']) ?>
                     <?= form_field('email', 'Email', $v['email'], $errors, ['type' => 'email', 'required' => true, 'autocomplete' => 'email', 'class' => 'span-2']) ?>
+                    <?= form_field('state', 'State', $v['state'], $errors, ['type' => 'select', 'required' => true, 'class' => 'span-2', 'options' => ['' => 'Choose your state…'] + state_options(), 'autocomplete' => 'address-level1', 'help' => 'You\'ll get ride requests that start in this state. KL, Selangor and Putrajaya drivers share the whole Klang Valley.']) ?>
                 </div>
             </fieldset>
 

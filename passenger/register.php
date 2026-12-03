@@ -9,7 +9,7 @@ if (current_passenger()) {
     redirect('passenger/index.php');
 }
 
-$fields = ['name', 'email', 'phone'];
+$fields = ['name', 'email', 'phone', 'state'];
 $v = array_fill_keys($fields, '');
 $errors = [];
 
@@ -24,8 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
-            db()->prepare('INSERT INTO passengers (name, email, phone, password_hash) VALUES (?, ?, ?, ?)')
-                ->execute([$clean['name'], $clean['email'], $clean['phone'], password_hash($_POST['password'], PASSWORD_DEFAULT)]);
+            db()->prepare('INSERT INTO passengers (name, email, phone, state, password_hash) VALUES (?, ?, ?, ?, ?)')
+                ->execute([$clean['name'], $clean['email'], $clean['phone'], $clean['state'], password_hash($_POST['password'], PASSWORD_DEFAULT)]);
             login_passenger($clean['email'], $_POST['password']);
             flash('success', 'Welcome to Crab, ' . strtok($clean['name'], ' ') . '! Add your Home and Work places to book faster.');
             redirect('passenger/index.php');
@@ -77,6 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?= form_field('name', 'Full name', $v['name'], $errors, ['required' => true, 'autocomplete' => 'name']) ?>
             <?= form_field('email', 'Email', $v['email'], $errors, ['type' => 'email', 'required' => true, 'autocomplete' => 'email']) ?>
             <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true, 'placeholder' => '012-3456789', 'autocomplete' => 'tel', 'help' => 'Your driver will call this number if they can\'t find you.']) ?>
+            <?= form_field('state', 'State', $v['state'], $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose your state…'] + state_options(), 'autocomplete' => 'address-level1', 'help' => 'Where you live. You can book rides anywhere in Malaysia.']) ?>
             <?= form_field('password', 'Password', '', $errors, ['type' => 'password', 'required' => true, 'autocomplete' => 'new-password', 'help' => 'At least 8 characters, letters and numbers']) ?>
             <?= form_field('password_confirm', 'Confirm password', '', $errors, ['type' => 'password', 'required' => true, 'autocomplete' => 'new-password']) ?>
 

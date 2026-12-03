@@ -10,12 +10,13 @@
  */
 
 require_once __DIR__ . '/validation.php';
+require_once __DIR__ . '/states.php';
 
 const PAYMENT_METHODS = ['cash' => 'Cash', 'card' => 'Card', 'wallet' => 'CrabPay wallet'];
 const GENDERS = ['' => 'Prefer not to say', 'male' => 'Male', 'female' => 'Female'];
 
 /** Profile fields a passenger can edit themselves. */
-const PASSENGER_PROFILE_FIELDS = ['name', 'email', 'phone', 'date_of_birth', 'gender', 'preferred_payment', 'emergency_name', 'emergency_phone'];
+const PASSENGER_PROFILE_FIELDS = ['name', 'email', 'phone', 'state', 'date_of_birth', 'gender', 'preferred_payment', 'emergency_name', 'emergency_phone'];
 
 const MAX_SAVED_PLACES = 6;
 const MIN_PASSENGER_AGE = 13;
@@ -72,6 +73,10 @@ function validate_passenger_input(array $input, array $fields, ?int $passengerId
             case 'gender':
                 if ($v === '') { $v = null; break; }
                 if (!isset(GENDERS[$v])) $errors[$f] = 'Choose an option.';
+                break;
+
+            case 'state':
+                if (!isset(STATES[$v])) $errors[$f] = 'Choose your state.';
                 break;
 
             case 'preferred_payment':
