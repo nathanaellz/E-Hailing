@@ -122,10 +122,16 @@ function form_field(string $name, string $label, $value, array $errors = [], arr
  *    shared by every Crab page, and sets <html data-theme="..."> which the CSS obeys.
  * ------------------------------------------------------------------------- */
 
-/** Put inside <head>: applies the saved theme before the page is drawn (no flash). */
+/**
+ * Put inside <head>: applies the saved theme before the page is drawn (no flash), and sets the
+ * Crab logo as the browser-tab icon (otherwise browsers fall back to XAMPP's localhost/favicon.ico).
+ */
 function theme_head(): string
 {
-    return "<script>try{var t=localStorage.getItem('crab-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>";
+    return '<link rel="icon" href="' . e(asset('assets/img/favicon.svg')) . '" type="image/svg+xml">'
+        . '<link rel="icon" href="' . e(asset('assets/img/favicon-32.png')) . '" type="image/png" sizes="32x32">'
+        . '<link rel="apple-touch-icon" href="' . e(asset('assets/img/apple-touch-icon.png')) . '">'
+        . "<script>try{var t=localStorage.getItem('crab-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>";
 }
 
 /** The switch button. Pass 'floating' for the sign-in pages (top-right corner). */

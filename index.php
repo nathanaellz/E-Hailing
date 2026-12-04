@@ -76,54 +76,31 @@ $year = date('Y');
     </header>
 
     <main>
-        <!-- Hero -->
+        <!-- Hero: two photos crossfade behind the headline (assets/img/hero-*.jpg) -->
         <section class="landing-hero">
-            <div class="landing-wrap hero-grid">
+            <div class="hero-slides" aria-hidden="true">
+                <div class="hero-slide s1" style="background-image: url('<?= e(asset('assets/img/hero-ride.jpg')) ?>')"></div>
+                <div class="hero-slide s2" style="background-image: url('<?= e(asset('assets/img/hero-driver.jpg')) ?>')"></div>
+                <div class="hero-shade"></div>
+            </div>
+            <div class="landing-wrap hero-inner">
                 <div class="hero-copy">
                     <span class="eyebrow">Made in Malaysia, for Malaysians</span>
                     <h1>Get there,<br>the <em>Crab</em> way.</h1>
                     <p class="lead">Safe, affordable rides anywhere in Malaysia, from Perlis to Sabah, with verified local drivers you can see, track and rate.</p>
                     <div class="hero-ctas">
                         <a class="btn btn-primary btn-lg" href="<?= e(url('passenger/register.php')) ?>">Book your first ride <?= icon('arrow', 18) ?></a>
-                        <a class="btn btn-ghost btn-lg" href="<?= e(url('driver/register.php')) ?>">Become a driver</a>
+                        <a class="btn btn-outline-light btn-lg" href="<?= e(url('driver/register.php')) ?>">Become a driver</a>
                     </div>
+                    <ul class="hero-badges">
+                        <li><?= icon('check', 15) ?> Verified drivers</li>
+                        <li><?= icon('siren', 15) ?> SOS in every trip</li>
+                        <li><?= icon('star', 15) ?> Rated every ride</li>
+                    </ul>
                     <p class="hero-note small">Already with us? <a class="link" href="<?= e(url('login.php')) ?>">Log in</a></p>
                 </div>
-
-                <!-- A small "trip card" illustration built in HTML, so it follows the light/dark theme -->
-                <div class="hero-visual" aria-hidden="true">
-                    <div class="trip-mock">
-                        <div class="trip-mock-head">
-                            <span class="trip-mock-dot"></span> Your driver is on the way
-                            <span class="trip-mock-eta">4 min</span>
-                        </div>
-                        <svg class="trip-mock-road" viewBox="0 0 320 70" aria-hidden="true">
-                            <defs><clipPath id="mock-road-clip"><rect width="320" height="70" rx="12"/></clipPath></defs>
-                            <g clip-path="url(#mock-road-clip)">
-                                <rect class="mr-kerb" width="320" height="70"/>
-                                <rect class="mr-asphalt" y="9" width="320" height="52"/>
-                                <line class="mr-edge" x1="0" y1="12" x2="320" y2="12"/><line class="mr-edge" x1="0" y1="58" x2="320" y2="58"/>
-                                <line class="mr-centre" x1="-6" y1="35" x2="326" y2="35"/>
-                                <rect class="mr-bay" x="256" y="38" width="52" height="18" rx="3"/>
-                                <text class="mr-bay-text" x="282" y="50" text-anchor="middle">PICK-UP</text>
-                                <g class="mr-car"><g transform="scale(.74)" style="--car: #C3C8CE"><?= trip_road_car_svg() ?></g></g>
-                            </g>
-                        </svg>
-                        <ol class="trip-mock-route">
-                            <li><span class="pt from"></span><div><small>Pick-up</small>KL Sentral</div></li>
-                            <li><span class="pt to"></span><div><small>Destination</small>Pavilion Kuala Lumpur</div></li>
-                        </ol>
-                        <div class="trip-mock-driver">
-                            <span class="avatar">AR</span>
-                            <div><strong>Ahmad R.</strong><small><?= icon('star', 12) ?> 4.9 · Perodua Myvi · Silver</small></div>
-                            <span class="plate">WXY 4821</span>
-                        </div>
-                        <div class="trip-mock-foot"><span>Crab Car · CrabPay</span><strong><?= e(CURRENCY) ?> 12.40</strong></div>
-                    </div>
-                    <div class="float-chip chip-a"><?= icon('check', 16) ?> Verified driver</div>
-                    <div class="float-chip chip-b"><?= icon('siren', 16) ?> SOS in every trip</div>
-                </div>
             </div>
+            <div class="hero-dots" aria-hidden="true"><span></span><span></span></div>
         </section>
 
         <!-- Live numbers -->
@@ -207,12 +184,45 @@ $year = date('Y');
                     <span class="eyebrow">How it works</span>
                     <h2>From tap to destination in four steps</h2>
                 </div>
-                <ol class="steps">
-                    <li><span class="step-no">1</span><h3>Set your trip</h3><p class="muted">Pick a spot on the map, use your current location, or choose one of your saved places.</p></li>
-                    <li><span class="step-no">2</span><h3>See the price</h3><p class="muted">Compare Car, Premium and Bike, apply a voucher, and choose how to pay.</p></li>
-                    <li><span class="step-no">3</span><h3>Meet your driver</h3><p class="muted">See their photo, car and plate, follow them on the way, and chat in the app.</p></li>
-                    <li><span class="step-no">4</span><h3>Ride &amp; rate</h3><p class="muted">Track the trip live, pay automatically, and rate your driver when you arrive.</p></li>
-                </ol>
+                <div class="how-grid">
+                    <ol class="steps">
+                        <li><span class="step-no">1</span><h3>Set your trip</h3><p class="muted">Pick a spot on the map, use your current location, or choose one of your saved places.</p></li>
+                        <li><span class="step-no">2</span><h3>See the price</h3><p class="muted">Compare Car, Premium and Bike, apply a voucher, and choose how to pay.</p></li>
+                        <li><span class="step-no">3</span><h3>Meet your driver</h3><p class="muted">See their photo, car and plate, follow them on the way, and chat in the app.</p></li>
+                        <li><span class="step-no">4</span><h3>Ride &amp; rate</h3><p class="muted">Track the trip live, pay automatically, and rate your driver when you arrive.</p></li>
+                    </ol>
+                    <!-- A small "trip card" illustration built in HTML, so it follows the light/dark theme -->
+                    <div class="how-visual" aria-hidden="true">
+                        <div class="trip-mock">
+                            <div class="trip-mock-head">
+                                <span class="trip-mock-dot"></span> Your driver is on the way
+                                <span class="trip-mock-eta">4 min</span>
+                            </div>
+                            <svg class="trip-mock-road" viewBox="0 0 320 70" aria-hidden="true">
+                                <defs><clipPath id="mock-road-clip"><rect width="320" height="70" rx="12"/></clipPath></defs>
+                                <g clip-path="url(#mock-road-clip)">
+                                    <rect class="mr-kerb" width="320" height="70"/>
+                                    <rect class="mr-asphalt" y="9" width="320" height="52"/>
+                                    <line class="mr-edge" x1="0" y1="12" x2="320" y2="12"/><line class="mr-edge" x1="0" y1="58" x2="320" y2="58"/>
+                                    <line class="mr-centre" x1="-6" y1="35" x2="326" y2="35"/>
+                                    <rect class="mr-bay" x="256" y="38" width="52" height="18" rx="3"/>
+                                    <text class="mr-bay-text" x="282" y="50" text-anchor="middle">PICK-UP</text>
+                                    <g class="mr-car"><g transform="scale(.74)" style="--car: #C3C8CE"><?= trip_road_car_svg() ?></g></g>
+                                </g>
+                            </svg>
+                            <ol class="trip-mock-route">
+                                <li><span class="pt from"></span><div><small>Pick-up</small>KL Sentral</div></li>
+                                <li><span class="pt to"></span><div><small>Destination</small>Pavilion Kuala Lumpur</div></li>
+                            </ol>
+                            <div class="trip-mock-driver">
+                                <span class="avatar">AR</span>
+                                <div><strong>Ahmad R.</strong><small><?= icon('star', 12) ?> 4.9 · Perodua Myvi · Silver</small></div>
+                                <span class="plate">WXY 4821</span>
+                            </div>
+                            <div class="trip-mock-foot"><span>Crab Car · CrabPay</span><strong><?= e(CURRENCY) ?> 12.40</strong></div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </section>
 

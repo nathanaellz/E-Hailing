@@ -32,6 +32,7 @@
         ['.ride-card', 'up'],
         ['.pay-row span', 'zoom'],
         ['.steps li', 'up'],
+        ['.how-visual', 'right'],
         ['.safety-grid > div:first-child', 'left'],
         ['.safety-list li', 'up'],
         ['.city-card', 'up'],
@@ -91,7 +92,7 @@
         var target = parseFloat(el.dataset.target), dec = +el.dataset.decimals, suffix = el.dataset.suffix;
         var start = performance.now(), dur = 1400;
         function frame(now) {
-            var t = Math.min(1, (now - start) / dur);
+            var t = Math.max(0, Math.min(1, (now - start) / dur));   // the first frame can be timed just before start
             var eased = 1 - Math.pow(1 - t, 3);   // ease-out
             var v = target * eased;
             el.textContent = (dec ? v.toFixed(dec) : Math.round(v).toLocaleString('en-MY')) + suffix;

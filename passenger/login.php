@@ -70,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <span>Password</span>
                 <input type="password" name="password" autocomplete="current-password" required>
             </label>
+            <a class="forgot-link link" href="<?= e(url('forgot-password.php')) ?>">Forgot password?</a>
             <button type="submit" class="btn btn-primary btn-block">Sign in</button>
             <p class="login-alt">New to Crab? <a class="link" href="<?= e(url('passenger/register.php')) ?>">Create an account</a></p>
             <p class="login-alt small">Want to drive? <a class="link" href="<?= e(url('driver/register.php')) ?>">Become a Crab driver</a></p>

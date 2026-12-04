@@ -166,6 +166,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p class="muted">Passengers, drivers and admins all sign in here — we'll take you to the right place.</p>
 
                 <?= csrf_field() ?>
+                <?php foreach (take_flashes() as $f): ?>
+                    <div class="flash flash-<?= e($f['type']) ?>" role="status"><?= e($f['message']) ?></div>
+                <?php endforeach; ?>
                 <?php if ($error): ?>
                     <div class="flash flash-error" role="alert"><?= e($error) ?></div>
                 <?php endif; ?>
@@ -178,6 +181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <span>Password</span>
                     <input type="password" name="password" autocomplete="current-password" required>
                 </label>
+                <a class="forgot-link link" href="<?= e(url('forgot-password.php')) ?>">Forgot password?</a>
                 <button type="submit" class="btn btn-primary btn-block">Sign in</button>
 
                 <div class="signup-links">
