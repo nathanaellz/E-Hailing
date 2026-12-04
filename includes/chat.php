@@ -15,6 +15,9 @@
 
 const CHAT_MAX_LENGTH = 2000;
 
+require_once __DIR__ . '/booking.php';    // trips, fares and vouchers (the assistant reads them)
+require_once __DIR__ . '/chat_bot.php';   // Crab Assistant, the automatic reply in support chats
+
 /* ---------------------------------------------------------------------------
  * Finding / creating conversations (with access checks)
  * ------------------------------------------------------------------------- */
@@ -89,17 +92,48 @@ function chat_support_for(int $passengerId): array
  * Messages
  * ------------------------------------------------------------------------- */
 
+/** Own messages can be edited for this long after sending. */
+const CHAT_EDIT_MINUTES = 15;
+
+/** Base query for messages: sender name (admins), and the message each one replies to. */
+function chat_message_sql(): string
+{
+    return "SELECT m.*, a.name AS admin_name,
+                   q.body AS reply_body, q.sender_role AS reply_role, q.sender_id AS reply_sender_id, q.deleted_at AS reply_deleted, qa.name AS reply_admin_name
+            FROM chat_messages m
+            LEFT JOIN admins a ON m.sender_role = 'admin' AND a.id = m.sender_id
+            LEFT JOIN chat_messages q ON q.id = m.reply_to_id
+            LEFT JOIN admins qa ON q.sender_role = 'admin' AND qa.id = q.sender_id";
+}
+
 /** Messages after $afterId (0 = from the start), oldest first. */
 function chat_messages(int $convId, int $afterId = 0, int $limit = 500): array
 {
-    $s = db()->prepare("
-        SELECT m.id, m.sender_role, m.sender_id, m.body, m.created_at, a.name AS admin_name
-        FROM chat_messages m LEFT JOIN admins a ON m.sender_role = 'admin' AND a.id = m.sender_id
-        WHERE m.conversation_id = ? AND m.id > ?
-        ORDER BY m.id ASC LIMIT $limit
-    ");
+    $s = db()->prepare(chat_message_sql() . " WHERE m.conversation_id = ? AND m.id > ? ORDER BY m.id ASC LIMIT $limit");
     $s->execute([$convId, $afterId]);
     return $s->fetchAll();
+}
+
+/** One message of a conversation, or null. */
+function chat_message_get(int $convId, int $id): ?array
+{
+    $s = db()->prepare(chat_message_sql() . ' WHERE m.conversation_id = ? AND m.id = ?');
+    $s->execute([$convId, $id]);
+    return $s->fetch() ?: null;
+}
+
+/** Messages (up to $maxId) edited or deleted after $since — so the other side sees the change. */
+function chat_changed_since(int $convId, int $maxId, string $since): array
+{
+    $s = db()->prepare(chat_message_sql() . ' WHERE m.conversation_id = ? AND m.id <= ? AND (m.edited_at > ? OR m.deleted_at > ?) ORDER BY m.id');
+    $s->execute([$convId, $maxId, $since, $since]);
+    return $s->fetchAll();
+}
+
+/** The database clock (polling uses it to ask "what changed since …"). */
+function chat_now(): string
+{
+    return (string)db()->query('SELECT NOW()')->fetchColumn();
 }
 
 /** Clean up and check a message. Returns [body, error]. */
@@ -113,15 +147,19 @@ function chat_clean_body(string $raw): array
 }
 
 /**
- * Send a message. Marks everything up to it as read for the sender.
- * A passenger writing to support re-opens a resolved conversation.
+ * Send a message (optionally replying to another message of the same conversation).
+ * Marks everything up to it as read for the sender. A passenger writing to support re-opens a resolved conversation.
  * @return array the stored message row
  */
-function chat_send(array $conv, array $me, string $body): array
+function chat_send(array $conv, array $me, string $body, ?int $replyTo = null): array
 {
     $pdo = db();
-    $pdo->prepare('INSERT INTO chat_messages (conversation_id, sender_role, sender_id, body) VALUES (?, ?, ?, ?)')
-        ->execute([$conv['id'], $me['role'], $me['id'], $body]);
+    if ($replyTo) {
+        $target = chat_message_get((int)$conv['id'], $replyTo);
+        if (!$target || $target['deleted_at'] || $target['sender_role'] === 'bot') $replyTo = null;
+    }
+    $pdo->prepare('INSERT INTO chat_messages (conversation_id, sender_role, sender_id, body, reply_to_id) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$conv['id'], $me['role'], $me['id'], $body, $replyTo ?: null]);
     $msgId = (int)$pdo->lastInsertId();
 
     $col = $me['role'] . '_last_read';                    // whitelisted by role values
@@ -129,7 +167,53 @@ function chat_send(array $conv, array $me, string $body): array
     $pdo->prepare("UPDATE chat_conversations SET last_message_at = NOW(), $col = ? $reopen WHERE id = ?")
         ->execute([$msgId, $conv['id']]);
 
-    return chat_messages((int)$conv['id'], $msgId - 1, 1)[0];
+    return chat_message_get((int)$conv['id'], $msgId);
+}
+
+/** Post a Crab Assistant message (support chats). 'closed' also marks the conversation resolved. */
+function chat_bot_post(array $conv, string $body, string $kind, array $options): array
+{
+    $pdo = db();
+    $pdo->prepare("INSERT INTO chat_messages (conversation_id, sender_role, sender_id, body, options, bot_kind) VALUES (?, 'bot', 0, ?, ?, ?)")
+        ->execute([$conv['id'], $body, $options ? json_encode(array_values($options), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null, $kind]);
+    $id = (int)$pdo->lastInsertId();
+    // The passenger sees it straight away, so it doesn't count as unread for them
+    $pdo->prepare("UPDATE chat_conversations SET last_message_at = NOW(), passenger_last_read = GREATEST(passenger_last_read, ?)"
+        . ($kind === 'closed' ? ", status = 'resolved'" : '') . " WHERE id = ?")->execute([$id, $conv['id']]);
+    return chat_message_get((int)$conv['id'], $id);
+}
+
+/** Can I edit / delete this message? Only my own, not deleted; editing only for CHAT_EDIT_MINUTES. */
+function chat_can_edit(array $m, array $me): bool
+{
+    return chat_can_delete($m, $me) && strtotime($m['created_at']) >= time() - CHAT_EDIT_MINUTES * 60;
+}
+function chat_can_delete(array $m, array $me): bool
+{
+    return $m['sender_role'] === $me['role'] && (int)$m['sender_id'] === (int)$me['id'] && !$m['deleted_at'];
+}
+
+/** Edit my message. @return array{0: ?array, 1: ?string} [updated row, error] */
+function chat_edit(array $conv, array $me, int $id, string $raw): array
+{
+    $m = chat_message_get((int)$conv['id'], $id);
+    if (!$m || !chat_can_delete($m, $me)) return [null, 'You can only edit your own messages.'];
+    if (!chat_can_edit($m, $me)) return [null, 'Messages can only be edited for ' . CHAT_EDIT_MINUTES . ' minutes after sending.'];
+    [$body, $err] = chat_clean_body($raw);
+    if ($err) return [null, $err];
+    if ($body !== $m['body']) {
+        db()->prepare('UPDATE chat_messages SET body = ?, edited_at = NOW() WHERE id = ?')->execute([$body, $id]);
+    }
+    return [chat_message_get((int)$conv['id'], $id), null];
+}
+
+/** Delete my message (the row stays so replies still make sense; the text is hidden). */
+function chat_delete(array $conv, array $me, int $id): array
+{
+    $m = chat_message_get((int)$conv['id'], $id);
+    if (!$m || !chat_can_delete($m, $me)) return [null, 'You can only delete your own messages.'];
+    db()->prepare('UPDATE chat_messages SET deleted_at = NOW() WHERE id = ?')->execute([$id]);
+    return [chat_message_get((int)$conv['id'], $id), null];
 }
 
 /** Mark messages up to $lastId as read by me (never moves backwards). */
@@ -199,7 +283,7 @@ function chat_inbox(array $me, string $filter = 'all', string $search = ''): arr
     $ids = array_column($rows, 'id');
     $in = implode(',', array_map('intval', $ids));
     $last = db()->query("
-        SELECT m.conversation_id, m.body, m.sender_role, m.created_at
+        SELECT m.conversation_id, m.body, m.sender_role, m.created_at, m.deleted_at
         FROM chat_messages m
         JOIN (SELECT conversation_id, MAX(id) AS mid FROM chat_messages WHERE conversation_id IN ($in) GROUP BY conversation_id) t
           ON t.mid = m.id
@@ -212,7 +296,7 @@ function chat_inbox(array $me, string $filter = 'all', string $search = ''): arr
     ")->fetchAll(PDO::FETCH_KEY_PAIR);
 
     foreach ($rows as &$r) {
-        $r['last_body']   = $last[$r['id']]['body'] ?? '';
+        $r['last_body']   = !empty($last[$r['id']]['deleted_at']) ? 'Message deleted' : ($last[$r['id']]['body'] ?? '');
         $r['last_sender'] = $last[$r['id']]['sender_role'] ?? '';
         $r['unread']      = (int)($unread[$r['id']] ?? 0);
     }
@@ -253,30 +337,103 @@ function chat_time(string $dt): string
 function chat_sender_label(array $m, array $conv): string
 {
     switch ($m['sender_role']) {
-        case 'admin':     return 'Crab Support' . ($m['admin_name'] ? ' · ' . strtok($m['admin_name'], ' ') : '');
+        case 'bot':       return CHAT_BOT_NAME;
+        case 'admin':     return 'Crab Support' . (!empty($m['admin_name']) ? ' · ' . strtok($m['admin_name'], ' ') : '');
         case 'driver':    return $conv['driver_name'] ?? 'Driver';
         default:          return $conv['passenger_name'];
     }
 }
 
-/** A message as plain data for the JSON polling API (the browser builds the bubble safely with textContent). */
-function chat_message_json(array $m, array $conv, array $me): array
+/** A short one-line preview of a message body. */
+function chat_snippet(string $body, int $width = 90): string
 {
-    return [
-        'id'     => (int)$m['id'],
-        'mine'   => $m['sender_role'] === $me['role'],
-        'sender' => chat_sender_label($m, $conv),
-        'role'   => $m['sender_role'],
-        'body'   => $m['body'],
-        'time'   => chat_time($m['created_at']),
-    ];
+    return mb_strimwidth(preg_replace('/\s+/', ' ', trim($body)), 0, $width, '…');
 }
 
 /**
- * Handle the AJAX side of a chat page (send / poll). Call at the top of a page after
- * loading $conv. Exits with JSON when the request is an AJAX one; otherwise returns.
- *  - GET  ?c=ID&poll=1&after=LASTID  → new messages + the other side's read pointer
- *  - POST action=send&body=…        → stores the message (JS) or redirects back (no-JS)
+ * One message as HTML (used for the first render AND for messages added by polling / sending,
+ * so there is one renderer). Everything user-written is escaped here.
+ * $isLast: the newest message of the conversation — only then are the assistant's buttons active.
+ */
+function chat_message_html(array $m, array $conv, array $me, string $pageUrl, bool $isLast = false): string
+{
+    $mine = $m['sender_role'] === $me['role'];
+    $deleted = (bool)$m['deleted_at'];
+    $isBot = $m['sender_role'] === 'bot';
+    $canReply = !$deleted && !$isBot;
+    $canEdit = chat_can_edit($m, $me);
+    $canDelete = chat_can_delete($m, $me);
+    $label = $mine ? 'You' : chat_sender_label($m, $conv);
+
+    $attrs = ' id="msg-' . (int)$m['id'] . '" data-id="' . (int)$m['id'] . '" data-sender="' . e($label) . '"'
+        . ' data-snippet="' . e($deleted ? '' : chat_snippet($m['body'], 70)) . '"'
+        . ($canReply ? ' data-can-reply' : '') . ($canDelete ? ' data-can-delete' : '')
+        . ($canEdit ? ' data-can-edit data-body="' . e($m['body']) . '" data-edit-until="' . (strtotime($m['created_at']) + CHAT_EDIT_MINUTES * 60) . '"' : '');
+
+    $h = '<div class="msg ' . ($mine ? 'mine' : 'theirs') . ' role-' . e($m['sender_role']) . ($deleted ? ' deleted' : '') . '"' . $attrs . '>';
+    if (!$mine) {
+        $h .= '<span class="msg-sender">' . ($isBot ? '<span class="bot-badge">' . crab_logo(14) . '</span>' : '') . e($label)
+            . ($isBot ? ' <em class="msg-bot-tag">automated</em>' : '') . '</span>';
+    }
+
+    // The quoted message this one replies to
+    $quote = '';
+    if ($m['reply_to_id'] && !$deleted) {
+        $who = $m['reply_role'] === $me['role'] && (int)$m['reply_sender_id'] === (int)$me['id'] ? 'You'
+             : chat_sender_label(['sender_role' => $m['reply_role'], 'admin_name' => $m['reply_admin_name']], $conv);
+        $quote = '<a class="msg-quote" href="#msg-' . (int)$m['reply_to_id'] . '" data-jump="' . (int)$m['reply_to_id'] . '">'
+            . '<strong>' . e($who) . '</strong><span>' . e($m['reply_deleted'] ? 'Message deleted' : chat_snippet((string)$m['reply_body'])) . '</span></a>';
+    }
+    $text = $deleted
+        ? '<span class="msg-deleted-text">' . icon('x', 13) . ' ' . ($mine ? 'You deleted this message' : 'This message was deleted') . '</span>'
+        : e($m['body']);                         // line breaks kept by CSS (white-space: pre-wrap)
+    $menu = $canReply || $canEdit || $canDelete
+        ? '<button type="button" class="msg-more" data-msg-menu aria-label="Message options" aria-haspopup="menu">' . icon('more', 16) . '</button>' : '';
+    $h .= '<div class="msg-line"><div class="msg-bubble">' . $quote . $text . '</div>' . $menu . '</div>';
+
+    // The assistant's buttons
+    $options = $isBot && !$deleted ? (json_decode((string)$m['options'], true) ?: []) : [];
+    if ($options) {
+        $active = $isLast && $me['role'] === 'passenger';
+        $h .= '<div class="msg-options' . ($active ? '' : ' used') . '">';
+        foreach ($options as $o) {
+            if ($active) {
+                $h .= '<form method="post" action="' . e(url($pageUrl) . '?c=' . (int)$conv['id']) . '" data-chat-option>'
+                    . csrf_field() . '<input type="hidden" name="action" value="send"><input type="hidden" name="c" value="' . (int)$conv['id'] . '">'
+                    . '<input type="hidden" name="topic" value="' . e($o['key']) . '"><input type="hidden" name="body" value="' . e($o['message']) . '">'
+                    . '<button type="submit" class="chat-topic" title="' . e($o['message']) . '">' . e($o['label']) . icon('arrow', 14) . '</button></form>';
+            } else {
+                $h .= '<span class="chat-topic" aria-disabled="true">' . e($o['label']) . '</span>';
+            }
+        }
+        $h .= '</div>';
+    }
+
+    $h .= '<span class="msg-time">' . e(chat_time($m['created_at'])) . ($m['edited_at'] && !$deleted ? ' · edited' : '') . '</span>';
+    return $h . '</div>';
+}
+
+/** [id, html] pairs for the JSON API. */
+function chat_messages_payload(array $rows, array $conv, array $me, string $pageUrl, int $latestId): array
+{
+    return array_map(fn($m) => ['id' => (int)$m['id'], 'html' => chat_message_html($m, $conv, $me, $pageUrl, (int)$m['id'] === $latestId)], $rows);
+}
+
+/** The newest message id of a conversation. */
+function chat_latest_id(int $convId): int
+{
+    $s = db()->prepare('SELECT COALESCE(MAX(id), 0) FROM chat_messages WHERE conversation_id = ?');
+    $s->execute([$convId]);
+    return (int)$s->fetchColumn();
+}
+
+/**
+ * Handle the AJAX side of a chat page. Call at the top of a page after loading $conv.
+ * Exits with JSON when the request is an AJAX one; otherwise redirects back (no-JS forms).
+ *  - GET  ?c=ID&poll=1&after=LASTID&since=TIME → new messages, edited/deleted ones, the other side's read pointer
+ *  - POST action=send   body, [reply_to], [topic]  → the message (+ the assistant's reply in support chats)
+ *  - POST action=edit   id, body                    → the edited message
+ *  - POST action=delete id                          → the deleted message
  */
 function chat_handle_request(?array $conv, array $me, string $pageUrl): void
 {
@@ -288,37 +445,66 @@ function chat_handle_request(?array $conv, array $me, string $pageUrl): void
         echo json_encode($data);
         exit;
     };
+    $back = fn() => redirect($pageUrl . (str_contains($pageUrl, '?') ? '&' : '?') . 'c=' . (int)$conv['id'] . '#bottom');
 
     if (isset($_GET['poll'])) {
         if (!$conv) $json(['error' => 'Conversation not found.'], 404);
         $after = max(0, (int)($_GET['after'] ?? 0));
+        $since = preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', (string)($_GET['since'] ?? '')) ? $_GET['since'] : chat_now();
+        $now = chat_now();
         $msgs = chat_messages((int)$conv['id'], $after);
+        $latest = chat_latest_id((int)$conv['id']);
         if ($msgs) chat_mark_read($conv, $me, (int)end($msgs)['id']);
         $fresh = chat_find((int)$conv['id'], $me);  // re-read pointers/status
         $json([
-            'messages'  => array_map(fn($m) => chat_message_json($m, $conv, $me), $msgs),
+            'messages'  => chat_messages_payload($msgs, $conv, $me, $pageUrl, $latest),
+            'changed'   => chat_messages_payload(chat_changed_since((int)$conv['id'], $after, $since), $conv, $me, $pageUrl, $latest),
             'otherRead' => chat_other_read($fresh, $me),
             'status'    => $fresh['status'],
+            'now'       => $now,
         ]);
     }
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'send') {
-        verify_csrf();
-        if (!$conv) {
-            if ($isAjax) $json(['error' => 'Conversation not found.'], 404);
-            flash('error', 'That conversation was not found.');
-            redirect($pageUrl);
-        }
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !in_array($_POST['action'] ?? '', ['send', 'edit', 'delete'], true)) return;
+    verify_csrf();
+    if (!$conv) {
+        if ($isAjax) $json(['error' => 'Conversation not found.'], 404);
+        flash('error', 'That conversation was not found.');
+        redirect($pageUrl);
+    }
+    $action = $_POST['action'];
+
+    if ($action === 'send') {
         [$body, $err] = chat_clean_body((string)($_POST['body'] ?? ''));
         if ($err) {
             if ($isAjax) $json(['error' => $err], 422);
             flash('error', $err);
-            redirect($pageUrl . (str_contains($pageUrl, '?') ? '&' : '?') . 'c=' . (int)$conv['id']);
+            $back();
         }
-        $m = chat_send($conv, $me, $body);
-        if ($isAjax) $json(['message' => chat_message_json($m, $conv, $me)]);
-        redirect($pageUrl . (str_contains($pageUrl, '?') ? '&' : '?') . 'c=' . (int)$conv['id'] . '#bottom');
+        $statusBefore = $conv['status'];
+        $m = chat_send($conv, $me, $body, (int)($_POST['reply_to'] ?? 0) ?: null);
+        $bot = null;
+        if ($conv['type'] === 'support' && $me['role'] === 'passenger') {
+            $topic = isset($_POST['topic']) && preg_match('/^[a-z-]{2,20}$/', (string)$_POST['topic']) ? (string)$_POST['topic'] : null;
+            if ($reply = chat_bot_decide($conv, $m, $statusBefore, $topic)) $bot = chat_bot_post($conv, ...$reply);
+        }
+        if ($isAjax) {
+            $latest = $bot ? (int)$bot['id'] : (int)$m['id'];
+            $json(['messages' => chat_messages_payload([$m], $conv, $me, $pageUrl, $latest),
+                   'bot'      => $bot ? chat_messages_payload([$bot], $conv, $me, $pageUrl, $latest) : []]);
+        }
+        $back();
     }
+
+    $id = (int)($_POST['id'] ?? 0);
+    [$row, $err] = $action === 'edit' ? chat_edit($conv, $me, $id, (string)($_POST['body'] ?? '')) : chat_delete($conv, $me, $id);
+    if ($err) {
+        if ($isAjax) $json(['error' => $err], 422);
+        flash('error', $err);
+        $back();
+    }
+    if ($isAjax) $json(['message' => chat_messages_payload([$row], $conv, $me, $pageUrl, chat_latest_id((int)$conv['id']))[0]]);
+    $back();
 }
 
 /**
@@ -334,15 +520,15 @@ function chat_render(array $conv, array $me, string $pageUrl, string $headerExtr
     // "Seen" only makes sense under my message when it's the latest one in the conversation.
     $last = $msgs ? end($msgs) : null;
     $myLastId = $last && $last['sender_role'] === $me['role'] ? (int)$last['id'] : 0;
+    $support = $conv['type'] === 'support' && $me['role'] === 'passenger';
 
-    $avatar = $conv['type'] === 'support' && $me['role'] === 'passenger'
-        ? '<span class="avatar support-avatar">' . crab_logo(22) . '</span>'
-        : avatar($name, $photo);
+    $avatar = $support ? '<span class="avatar support-avatar">' . crab_logo(22) . '</span>' : avatar($name, $photo);
+    if ($support) $sub = CHAT_BOT_NAME . ' replies instantly · agents within a few minutes';
 
     $h = '<section class="chat" data-chat data-conv="' . (int)$conv['id'] . '" data-me="' . e($me['role']) . '"'
         . ' data-poll="' . e(url($pageUrl) . '?c=' . (int)$conv['id'] . '&poll=1') . '"'
-        . ' data-send="' . e(url($pageUrl)) . '" data-last="' . ($msgs ? (int)end($msgs)['id'] : 0) . '"'
-        . ' data-other-read="' . $otherRead . '">';
+        . ' data-send="' . e(url($pageUrl) . '?c=' . (int)$conv['id']) . '" data-last="' . ($last ? (int)$last['id'] : 0) . '"'
+        . ' data-since="' . e(chat_now()) . '" data-other-read="' . $otherRead . '" data-bot="' . ($support ? '1' : '0') . '">';
 
     // Header
     $h .= '<header class="chat-head">'
@@ -356,26 +542,27 @@ function chat_render(array $conv, array $me, string $pageUrl, string $headerExtr
     $h .= '<div class="chat-log" data-chat-log role="log" aria-live="polite" aria-label="Messages">';
     if (!$msgs) {
         $h .= '<p class="chat-empty muted" data-chat-empty>' . ($conv['type'] === 'support'
-            ? 'Tell us what you need help with — a trip, a payment, or anything else. A Crab Support agent will reply here.'
+            ? ($support ? 'Send us a message — ' . CHAT_BOT_NAME . ' will help you straight away, or pass you to our support team.'
+                        : 'No messages yet.')
             : 'Say hello! Messages here go straight to ' . e($name) . '.') . '</p>';
     }
-    foreach ($msgs as $m) {
-        $mine = $m['sender_role'] === $me['role'];
-        $h .= '<div class="msg ' . ($mine ? 'mine' : 'theirs') . ' role-' . e($m['sender_role']) . '" data-id="' . (int)$m['id'] . '">'
-            . (!$mine ? '<span class="msg-sender">' . e(chat_sender_label($m, $conv)) . '</span>' : '')
-            . '<div class="msg-bubble">' . nl2br(e($m['body'])) . '</div>'
-            . '<span class="msg-time">' . e(chat_time($m['created_at'])) . '</span></div>';
-    }
+    foreach ($msgs as $m) $h .= chat_message_html($m, $conv, $me, $pageUrl, $m === $last);
     $h .= '<span class="msg-seen" data-seen' . ($myLastId && $otherRead >= $myLastId ? '' : ' hidden') . '>Seen</span>';
     $h .= '<span id="bottom"></span></div>';
+
+    // Replying to / editing bar (JavaScript)
+    $h .= '<div class="chat-compose-bar" data-compose-bar hidden><span class="chat-compose-icon" data-compose-icon></span>'
+        . '<span class="chat-compose-what"><strong data-compose-label></strong><span data-compose-snippet></span></span>'
+        . '<button type="button" class="icon-btn" data-compose-cancel aria-label="Cancel">' . icon('x', 16) . '</button></div>';
 
     // Composer (works without JS as a normal form post)
     $h .= '<form class="chat-compose" method="post" action="' . e(url($pageUrl) . '?c=' . (int)$conv['id']) . '" data-chat-form>'
         . csrf_field()
         . '<input type="hidden" name="action" value="send"><input type="hidden" name="c" value="' . (int)$conv['id'] . '">'
+        . '<input type="hidden" name="reply_to" value="" data-reply-input>'
         . '<label class="sr-only" for="chat-body">Message</label>'
         . '<textarea id="chat-body" name="body" rows="1" maxlength="' . CHAT_MAX_LENGTH . '" placeholder="Type a message…" required data-chat-input>' . e($prefill) . '</textarea>'
-        . '<button class="btn btn-primary chat-send" aria-label="Send">' . icon('arrow', 18) . '<span>Send</span></button>'
+        . '<button class="btn btn-primary chat-send" aria-label="Send" data-chat-submit>' . icon('arrow', 18) . '<span>Send</span></button>'
         . '</form><p class="chat-error" data-chat-error hidden></p>';
 
     return $h . '</section>';
@@ -388,7 +575,7 @@ function chat_inbox_item(array $c, array $me, string $pageUrl, bool $active): st
     $avatar = $c['type'] === 'support' && $me['role'] === 'passenger'
         ? '<span class="avatar support-avatar">' . crab_logo(20) . '</span>'
         : avatar($name, $photo);
-    $prefix = $c['last_sender'] === $me['role'] ? 'You: ' : '';
+    $prefix = $c['last_sender'] === $me['role'] ? 'You: ' : ($c['last_sender'] === 'bot' ? CHAT_BOT_NAME . ': ' : '');
     $context = $c['ride_id'] ? 'Trip #' . (int)$c['ride_id'] . ' · ' . $c['dropoff_address'] : ($me['role'] === 'admin' ? 'Support' : '');
     return '<a class="inbox-item' . ($active ? ' active' : '') . ($c['unread'] ? ' unread' : '') . '" href="' . e(url($pageUrl) . '?c=' . (int)$c['id']) . '">'
         . $avatar

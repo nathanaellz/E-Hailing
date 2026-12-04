@@ -242,12 +242,19 @@ CREATE TABLE chat_conversations (
 CREATE TABLE chat_messages (
   id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   conversation_id INT UNSIGNED  NOT NULL,
-  sender_role     ENUM('passenger','driver','admin') NOT NULL,
+  sender_role     ENUM('passenger','driver','admin','bot') NOT NULL,   -- bot = Crab Assistant (sender_id 0)
   sender_id       INT UNSIGNED  NOT NULL,
   body            TEXT          NOT NULL,
+  reply_to_id     INT UNSIGNED  NULL,           -- the message this one replies to
+  options         TEXT          NULL,           -- bot messages: JSON list of buttons {key, label, message, …}
+  bot_kind        VARCHAR(20)   NULL,           -- bot messages: greeting / answer / handoff / closed
   created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  edited_at       DATETIME      NULL,           -- own messages can be edited for 15 minutes
+  deleted_at      DATETIME      NULL,           -- deleted: the row stays, the text is hidden
   CONSTRAINT fk_msg_conversation FOREIGN KEY (conversation_id) REFERENCES chat_conversations(id) ON DELETE CASCADE,
-  INDEX idx_msg_conversation (conversation_id, id)
+  CONSTRAINT fk_msg_reply FOREIGN KEY (reply_to_id) REFERENCES chat_messages(id) ON DELETE SET NULL,
+  INDEX idx_msg_conversation (conversation_id, id),
+  INDEX idx_msg_changed (conversation_id, edited_at, deleted_at)
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------

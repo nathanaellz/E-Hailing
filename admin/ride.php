@@ -133,7 +133,7 @@ admin_header('Ride #' . $ride['id'], 'rides');
 </section>
 
 <?php
-$chat = db()->prepare("SELECT m.sender_role, m.body, m.created_at FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id WHERE c.ride_id = ? ORDER BY m.id");
+$chat = db()->prepare("SELECT m.sender_role, m.body, m.created_at, m.edited_at, m.deleted_at FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id WHERE c.ride_id = ? ORDER BY m.id");
 $chat->execute([$ride['id']]);
 $chatMsgs = $chat->fetchAll();
 ?>
@@ -163,7 +163,7 @@ $chatMsgs = $chat->fetchAll();
     <?php if ($chatMsgs): ?>
         <div class="transcript">
             <?php foreach ($chatMsgs as $m): ?>
-                <div class="transcript-row role-<?= e($m['sender_role']) ?>"><span class="transcript-who"><?= e($m['sender_role'] === 'driver' ? $ride['d_name'] : $ride['p_name']) ?></span><span class="transcript-body"><?= nl2br(e($m['body'])) ?></span><small class="muted"><?= e(fmt_datetime($m['created_at'], 'j M, g:i A')) ?></small></div>
+                <div class="transcript-row role-<?= e($m['sender_role']) ?>"><span class="transcript-who"><?= e($m['sender_role'] === 'driver' ? $ride['d_name'] : $ride['p_name']) ?></span><span class="transcript-body"><?= $m['deleted_at'] ? '<em class="muted">This message was deleted</em>' : nl2br(e($m['body'])) ?></span><small class="muted"><?= e(fmt_datetime($m['created_at'], 'j M, g:i A')) ?><?= $m['edited_at'] && !$m['deleted_at'] ? ' · edited' : '' ?></small></div>
             <?php endforeach; ?>
         </div>
     <?php else: ?>

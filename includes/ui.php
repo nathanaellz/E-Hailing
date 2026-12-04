@@ -20,6 +20,7 @@ function icon(string $name, int $size = 20): string
         'check'     => '<path d="M20 6 9 17l-5-5"/>',
         'x'         => '<path d="M18 6 6 18M6 6l12 12"/>',
         'menu'      => '<path d="M3 6h18M3 12h18M3 18h18"/>',
+        'more'      => '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
         'star'      => '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
         'pin'       => '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
         'flag'      => '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',

@@ -1643,17 +1643,24 @@ html:has(body.landing) { scroll-behavior: smooth; scroll-padding-top: 76px; }
 .trip-mock-head { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
 .trip-mock-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px var(--ok-bg); }
 .trip-mock-eta { margin-left: auto; padding: 3px 9px; border-radius: 99px; background: var(--brand-soft); color: var(--brand-ink); font-size: 12px; }
-.trip-mock-road {
-    position: relative; height: 54px; border-radius: 12px; overflow: hidden;
-    background: #3F3F46 repeating-linear-gradient(90deg, transparent 0 18px, #FDE68A 18px 34px) center / 100% 3px no-repeat;
+/* Mini street with the same top-down car as the live trip road (trip_road_car_svg) */
+.trip-mock-road { display: block; width: 100%; height: auto; --rd-shadow: rgba(0, 0, 0, .3); --rd-car-edge: rgba(0, 0, 0, .45); }
+.trip-mock-road .mr-kerb { fill: #D4D4D8; }
+.trip-mock-road .mr-asphalt { fill: #3F3F46; }
+.trip-mock-road .mr-edge { stroke: rgba(255, 255, 255, .55); stroke-width: 1.5; }
+.trip-mock-road .mr-centre { stroke: #FDE68A; stroke-width: 2.5; stroke-dasharray: 14 10; }
+.trip-mock-road .mr-bay { fill: none; stroke: rgba(255, 255, 255, .8); stroke-width: 1.3; stroke-dasharray: 5 3.5; }
+.trip-mock-road .mr-bay-text { fill: rgba(255, 255, 255, .7); font: 800 7px/1 Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: 1.5px; }
+.trip-mock-road .car-halo { display: none; }
+.trip-mock-road .mr-car { transform: translate(282px, 47px); animation: mock-drive 6s cubic-bezier(.45, 0, .2, 1) infinite; }
+@keyframes mock-drive {
+    0%        { transform: translate(-30px, 47px); opacity: 1; }
+    70%, 90%  { transform: translate(282px, 47px); opacity: 1; }
+    100%      { transform: translate(282px, 47px); opacity: 0; }
 }
-.trip-mock-car {
-    position: absolute; top: 50%; left: 8%; display: grid; place-items: center; width: 38px; height: 38px;
-    border-radius: 10px; background: var(--brand); color: #fff; transform: translateY(-50%);
-    animation: mock-drive 6s ease-in-out infinite;
-}
-@keyframes mock-drive { 0% { left: 6%; } 70%, 100% { left: calc(94% - 38px); } }
-@media (prefers-reduced-motion: reduce) { .trip-mock-car { animation: none; left: 45%; } }
+:root[data-theme="dark"] .trip-mock-road .mr-kerb { fill: #52525B; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .trip-mock-road .mr-kerb { fill: #52525B; } }
+@media (prefers-reduced-motion: reduce) { .trip-mock-road .mr-car { animation: none; } }
 .trip-mock-route { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; font-weight: 600; }
 .trip-mock-route li { display: flex; align-items: center; gap: 10px; }
 .trip-mock-route small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
@@ -1864,3 +1871,78 @@ html:has(body.landing) { scroll-behavior: smooth; scroll-padding-top: 76px; }
     .sm-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; }
 }
 @media (max-width: 520px) { .sm-list { grid-template-columns: 1fr; } .sm-badges, .sm-region { display: none; } }
+
+/* =============================================================
+   Chat: Crab Assistant + reply / edit / delete (includes/chat.php, includes/chat_bot.php, assets/js/chat.js)
+   ============================================================= */
+.chat { position: relative; }
+.msg-line { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+.msg.mine .msg-line { flex-direction: row-reverse; }
+.msg-line .msg-bubble { min-width: 0; }
+.msg-more {
+    flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+    background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s ease, background .12s ease;
+}
+.msg:hover .msg-more, .msg-more:focus-visible, .msg-more[aria-expanded="true"] { opacity: 1; }
+.msg-more:hover, .msg-more[aria-expanded="true"] { background: var(--line-soft); color: var(--ink); }
+@media (hover: none) { .msg-more { opacity: .7; } }
+
+.msg-menu {
+    position: absolute; z-index: 30; min-width: 150px; padding: 4px; display: flex; flex-direction: column;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0, 0, 0, .16);
+}
+.msg-menu button { padding: 8px 12px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.msg-menu button:hover, .msg-menu button:focus-visible { background: var(--line-soft); outline: none; }
+.msg-menu button.danger { color: var(--bad); }
+
+/* Quoted message (reply) */
+.msg-quote {
+    display: block; margin: -1px 0 6px; padding: 5px 9px; border-left: 3px solid var(--brand); border-radius: 6px;
+    background: var(--surface-2); color: var(--ink-2); font-size: 12.5px; line-height: 1.35; white-space: normal; text-decoration: none;
+}
+.msg-quote strong { display: block; font-size: 12px; color: var(--brand-ink); }
+.msg-quote span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.msg.mine .msg-quote { background: rgba(255, 255, 255, .18); border-left-color: #fff; color: #fff; }
+.msg.mine .msg-quote strong { color: #fff; }
+.msg.flash .msg-bubble { animation: msg-flash 1.4s ease; }
+@keyframes msg-flash { 0%, 40% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 35%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+/* Deleted */
+.msg.deleted .msg-bubble { background: transparent !important; color: var(--muted) !important; border: 1px dashed var(--line) !important; font-style: italic; font-size: 13px; }
+.msg-deleted-text { display: inline-flex; align-items: center; gap: 5px; }
+
+/* Crab Assistant */
+.msg.role-bot .msg-sender { display: inline-flex; align-items: center; gap: 5px; color: var(--brand-ink); }
+.bot-badge { display: inline-flex; }
+.msg-bot-tag { padding: 1px 7px; border-radius: 99px; background: var(--line-soft); color: var(--muted); font-size: 10.5px; font-style: normal; font-weight: 600; }
+.msg.role-bot .msg-bubble { background: var(--brand-soft); border-color: var(--brand-line); color: var(--ink); }
+.msg-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.msg-options form { margin: 0; }
+.chat-topic {
+    display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: 99px; cursor: pointer;
+    background: var(--surface); color: var(--brand-ink); border: 1px solid var(--brand-line);
+    font: 600 13px/1.3 inherit; font-family: inherit; text-align: left;
+    transition: background .15s ease, border-color .15s ease, transform .15s ease;
+}
+.chat-topic .icon { flex-shrink: 0; opacity: .7; }
+form .chat-topic:hover, form .chat-topic:focus-visible { background: var(--brand); border-color: var(--brand); color: #fff; outline: none; }
+form .chat-topic:active { transform: scale(.98); }
+.msg-options.used .chat-topic { cursor: default; color: var(--muted); border-color: var(--line); background: transparent; }
+
+.msg.typing .msg-bubble { padding: 11px 14px; }
+.typing-dots { display: inline-flex; gap: 4px; }
+.typing-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--brand-ink); opacity: .35; animation: typing-dot 1s infinite ease-in-out; }
+.typing-dots i:nth-child(2) { animation-delay: .15s; }
+.typing-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing-dot { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .typing-dots i { animation: none; opacity: .6; } .msg.flash .msg-bubble { animation: none; } }
+
+/* Replying to / editing bar above the composer */
+.chat-compose-bar { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.chat-compose-bar[hidden] { display: none; }
+.chat-compose-icon { align-self: stretch; width: 3px; border-radius: 2px; background: var(--brand); }
+.chat-compose-bar.edit .chat-compose-icon { background: var(--info); }
+.chat-compose-what { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12.5px; }
+.chat-compose-what strong { color: var(--brand-ink); }
+.chat-compose-bar.edit .chat-compose-what strong { color: var(--info); }
+.chat-compose-what span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

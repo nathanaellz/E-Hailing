@@ -9,6 +9,7 @@ require __DIR__ . '/includes/db.php';
 require __DIR__ . '/includes/helpers.php';
 require __DIR__ . '/includes/ui.php';
 require __DIR__ . '/includes/locations.php';
+require __DIR__ . '/includes/trip_road.php';   // the top-down car drawing for the trip card
 
 $stats = ['drivers' => 0, 'rides' => 0, 'rating' => null];
 try {
@@ -96,9 +97,18 @@ $year = date('Y');
                             <span class="trip-mock-dot"></span> Your driver is on the way
                             <span class="trip-mock-eta">4 min</span>
                         </div>
-                        <div class="trip-mock-road">
-                            <span class="trip-mock-car"><?= icon('rides', 22) ?></span>
-                        </div>
+                        <svg class="trip-mock-road" viewBox="0 0 320 70" aria-hidden="true">
+                            <defs><clipPath id="mock-road-clip"><rect width="320" height="70" rx="12"/></clipPath></defs>
+                            <g clip-path="url(#mock-road-clip)">
+                                <rect class="mr-kerb" width="320" height="70"/>
+                                <rect class="mr-asphalt" y="9" width="320" height="52"/>
+                                <line class="mr-edge" x1="0" y1="12" x2="320" y2="12"/><line class="mr-edge" x1="0" y1="58" x2="320" y2="58"/>
+                                <line class="mr-centre" x1="-6" y1="35" x2="326" y2="35"/>
+                                <rect class="mr-bay" x="256" y="38" width="52" height="18" rx="3"/>
+                                <text class="mr-bay-text" x="282" y="50" text-anchor="middle">PICK-UP</text>
+                                <g class="mr-car"><g transform="scale(.74)" style="--car: #C3C8CE"><?= trip_road_car_svg() ?></g></g>
+                            </g>
+                        </svg>
                         <ol class="trip-mock-route">
                             <li><span class="pt from"></span><div><small>Pick-up</small>KL Sentral</div></li>
                             <li><span class="pt to"></span><div><small>Destination</small>Pavilion Kuala Lumpur</div></li>
