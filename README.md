@@ -25,7 +25,7 @@ The `Dockerfile` runs Crab with PHP 8.3 + Apache on [Railway](https://railway.co
 2. On the app service, add the variable `MYSQL_URL` = `${{MySQL.MYSQL_URL}}`, then **Settings → Networking → Generate Domain**.
 3. On first start the container creates the tables from `database/schema.sql` and loads `database/seed.sql` (set `SKIP_SEED=1` to skip the demo data). After that it never touches the data again.
 
-Every push to the deployed branch redeploys automatically. `docker/config.php` reads the database from the environment, so no `config.php` is needed. Uploaded photos live in `uploads/`, which is reset on each deploy unless you attach a Railway volume at `/var/www/html/uploads`. New files in `database/migrations/` still have to be run by hand (Railway's database **Data** tab can run SQL).
+Every push to the deployed branch redeploys automatically. `docker/railway-config.php` reads the database from the environment, so no `config.php` is needed. Uploaded photos live in `uploads/`, which is reset on each deploy unless you attach a Railway volume at `/var/www/html/uploads`. New files in `database/migrations/` still have to be run by hand (Railway's database **Data** tab can run SQL).
 
 ## States (Crab anywhere in Malaysia)
 

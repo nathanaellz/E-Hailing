@@ -1,5 +1,5 @@
 # Crab on Railway (or any Docker host): PHP 8.3 + Apache.
-# Database settings come from environment variables, see docker/config.php.
+# Database settings come from environment variables, see docker/railway-config.php.
 FROM php:8.3-apache
 
 RUN docker-php-ext-install pdo_mysql mysqli
@@ -9,7 +9,7 @@ COPY . /var/www/html/
 
 # Config that reads the database from environment variables (config/config.php is git-ignored),
 # plus the start-up script that sets the port and creates the tables on first run.
-COPY docker/config.php /var/www/html/config/config.php
+COPY docker/railway-config.php /var/www/html/config/config.php
 COPY docker/entrypoint.sh /usr/local/bin/crab-entrypoint
 COPY docker/init-db.php /usr/local/bin/crab-init-db.php
 
