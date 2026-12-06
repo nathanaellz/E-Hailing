@@ -17,6 +17,16 @@ An e-hailing website that supposed to resembles like the application 'Grab'.
 **Default admin login:** `admin@crab.com` / `admin123` — change it before going live.
 The demo trips are in the **Klang Valley** (KL, Selangor, Putrajaya) and **Kota Kinabalu, Sabah**; every passenger and driver has a state (where most of their trips start). Demo drivers and passengers all use the password `password` — e.g. driver `tan.boon.huat@crabdriver.com` (has a pending profile change for the admin to review) and passenger `chloe.lim@mail.com` (has a live trip and trips to rate).
 
+## Deploying online (Railway)
+
+The `Dockerfile` runs Crab with PHP 8.3 + Apache on [Railway](https://railway.com) (or any Docker host). Vercel can't run PHP.
+
+1. In a Railway project, add a **MySQL** database, then **Deploy from GitHub repo** → this repo.
+2. On the app service, add the variable `MYSQL_URL` = `${{MySQL.MYSQL_URL}}`, then **Settings → Networking → Generate Domain**.
+3. On first start the container creates the tables from `database/schema.sql` and loads `database/seed.sql` (set `SKIP_SEED=1` to skip the demo data). After that it never touches the data again.
+
+Every push to the deployed branch redeploys automatically. `docker/config.php` reads the database from the environment, so no `config.php` is needed. Uploaded photos live in `uploads/`, which is reset on each deploy unless you attach a Railway volume at `/var/www/html/uploads`. New files in `database/migrations/` still have to be run by hand (Railway's database **Data** tab can run SQL).
+
 ## States (Crab anywhere in Malaysia)
 
 - All 13 states and 3 federal territories are in `includes/states.php`. Passengers and drivers choose their **state** when they register (`passengers.state`, `drivers.state`) and can change it in their profile; admins see it in the Drivers / Passengers lists (with a state filter) and on each profile.

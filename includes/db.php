@@ -25,6 +25,8 @@ function db(): PDO
             ]);
             // Keep MySQL's NOW() in sync with PHP's timezone.
             $pdo->exec("SET time_zone = '" . (new DateTime())->format('P') . "'");
+            // MySQL 8+ (e.g. on Railway) is stricter about GROUP BY than MariaDB/XAMPP; match XAMPP.
+            $pdo->exec("SET SESSION sql_mode = REPLACE(@@SESSION.sql_mode, 'ONLY_FULL_GROUP_BY', '')");
         } catch (PDOException $e) {
             http_response_code(500);
             exit('Database connection failed. Check config/config.php and that MySQL is running.');
