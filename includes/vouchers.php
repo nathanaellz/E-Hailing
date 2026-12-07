@@ -7,7 +7,7 @@
  *  - When:  available from starts_at until ends_at (admins pick the period); admins can pause one.
  *  - Rules: optional minimum fare, one ride type only, total uses, uses per passenger.
  *  - A "use" is a trip booked with the voucher that wasn't cancelled — cancelling gives it back.
- *  - The discount is paid by Crab: rides.fare stays the full fare (what the driver earns) and the
+ *  - The discount is paid by Crab: rides.fare stays the full fare (the driver earns it, minus Crab's commission) and the
  *    passenger pays fare - discount. The discount is never more than the fare.
  * All date checks use MySQL's NOW() (kept in the app's timezone by includes/db.php).
  */

@@ -12,7 +12,7 @@ An e-hailing website that supposed to resembles like the application 'Grab'.
 3. Copy `config/config.example.php` to `config/config.php` and adjust the DB settings / `BASE_URL` if needed. (`config.php` is git-ignored.)
 4. Open **http://localhost/ehailing/E-Hailing/** — the landing page (`index.php`) introduces Crab (about us, ride types and fares, safety, cities, driving with Crab; the stats band shows live numbers from the database). **Log in** at the top opens `login.php`, one sign-in form for everyone: enter your email and password and Crab works out whether you are a passenger, driver or admin and takes you to that dashboard. If the same email and password belong to two accounts (e.g. a driver who is also a passenger), you choose which one to open. **Register** offers the passenger and driver sign-up pages. Logging out (or opening a portal page while signed out) brings you to `login.php`. The per-portal pages (`admin/login.php`, `driver/login.php`, `passenger/login.php`) still work too.
 
-**Already imported an older schema?** Run the files in `database/migrations/` that you haven't run yet, in order (`001_…`, `002_…`, `003_in_app_chat.sql`, `004_booking_payments.sql`, `005_driver_documents.sql`, `006_ride_emergencies.sql`, `007_saved_place_coordinates.sql`, `008_wallet_topups.sql`, `009_vouchers.sql`, `010_driver_birth_date_gender.sql`, `011_driver_medical_psv_documents.sql`, `012_states.sql`, `013_more_demo_drivers.sql`, then `014_chat_assistant_and_message_actions.sql`) — they add the new columns/tables without touching your existing data. To get the latest demo data (e.g. the Kota Kinabalu rides and drivers), simply re-import `schema.sql` and then `seed.sql` (this resets the database to the demo data).
+**Already imported an older schema?** Run the files in `database/migrations/` that you haven't run yet, in order (`001_…`, `002_…`, `003_in_app_chat.sql`, `004_booking_payments.sql`, `005_driver_documents.sql`, `006_ride_emergencies.sql`, `007_saved_place_coordinates.sql`, `008_wallet_topups.sql`, `009_vouchers.sql`, `010_driver_birth_date_gender.sql`, `011_driver_medical_psv_documents.sql`, `012_states.sql`, `013_more_demo_drivers.sql`, `014_chat_assistant_and_message_actions.sql`, `015_commission.sql`, then `016_emergency_end_and_ratings.sql`) — they add the new columns/tables without touching your existing data. To get the latest demo data (e.g. the Kota Kinabalu rides and drivers), simply re-import `schema.sql` and then `seed.sql` (this resets the database to the demo data).
 
 **Default admin login:** `admin@crab.com` / `admin123` — change it before going live.
 The demo trips are in the **Klang Valley** (KL, Selangor, Putrajaya) and **Kota Kinabalu, Sabah**; every passenger and driver has a state (where most of their trips start). Demo drivers and passengers all use the password `password` — e.g. driver `tan.boon.huat@crabdriver.com` (has a pending profile change for the admin to review) and passenger `chloe.lim@mail.com` (has a live trip and trips to rate).
@@ -31,6 +31,24 @@ The demo trips are in the **Klang Valley** (KL, Selangor, Putrajaya) and **Kota 
 
 - **Forgot password?** on the sign-in pages opens `forgot-password.php` (passengers and drivers). Enter the email **and** mobile number on the account; a 6-digit code is "texted" — for this school project the SMS appears on screen as a phone notification (no SMS service needed). Enter the code, then choose a new password (same rules as registration); you're sent back to sign in with a confirmation.
 - The code works for 10 minutes, allows 5 wrong tries and can be re-sent after 30 seconds; only a hash of it is kept (in the session). A browser can ask for 5 codes per 15 minutes. If the details don't match, the page looks the same but no code arrives, so it can't be used to find registered emails. If a driver and a passenger account share the email and phone, you choose which one to reset. Admin accounts have no phone number, so admins ask the system administrator.
+
+## Emergency ends the trip
+
+- Pressing the **Emergency** (SOS) button during a trip — passenger or driver — calls the (simulated) 911 **and ends the trip straight away**: it's tagged **Emergency** everywhere trips are listed, the payment is cancelled so **the passenger isn't charged**, the driver earns nothing for it and it doesn't count as a cancellation. The ended trip and the "help on the way / arrived" tracker stay on both people's trip pages for 30 minutes. Admins can filter **Rides → Emergency**.
+
+## Ratings & Reviews (both ways)
+
+- **Passengers rate drivers** after a trip (My rides), now with an optional written review.
+- **Drivers rate passengers** — Ride requests shows *Rate your passengers* for trips completed in the last 7 days (stars + optional review). A passenger's average (`passengers.rating`) is shown to drivers on ride requests and the current trip, and to admins on the passenger's page.
+- **Admin → Reviews** (`admin/reviews.php`): every rating and review, both directions, with averages, low-rating count, filters (of drivers / of passengers, stars, written reviews only) and search. The trip page shows both reviews for that trip.
+- Existing databases: run `database/migrations/016_emergency_end_and_ratings.sql` once.
+
+## Crab Commission (how Crab earns)
+
+- Crab keeps a **commission** — a percentage of every completed trip's fare (default **10%**); the driver earns the rest. Admins change the rate on **Earnings** (`admin/earnings.php`); a new rate applies to trips completed from then on, because each ride saves the rate and amount it was charged (`rides.commission_rate`, `rides.commission`).
+- **Admin → Earnings:** commission earned, promo discounts Crab paid, Crab's net (commission − discounts) and trip fares for 7 days / 30 days / 12 months, a commission chart, and commission per driver. The trip page shows each trip's commission too.
+- **Drivers** see fares − Crab fee = earnings on their Earnings page (with the fee per trip), "you earn RM …" on open ride requests, and their earnings when they complete a trip. Card and wallet trips are paid out after the fee; on cash trips the fee is owed to Crab.
+- Logic in `includes/commission.php`. Existing databases: run `database/migrations/015_commission.sql` once (past trips get 10%).
 
 ## Ride Booking & Payments
 

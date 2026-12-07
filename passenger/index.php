@@ -44,7 +44,7 @@ passenger_header('Home', 'home');
     <article class="card live-card">
         <header class="card-head">
             <div><h2><?= e($liveLabels[$r['status']] ?? 'Current trip') ?></h2><p class="muted"><?= e($r['pickup_address']) ?> → <?= e($r['dropoff_address']) ?></p></div>
-            <?= badge($r['status']) ?>
+            <?= ride_badge($r) ?>
         </header>
         <div class="live-foot">
             <?= driver_chip($r) ?>
@@ -107,7 +107,7 @@ passenger_header('Home', 'home');
                             <td class="route"><span><?= e($r['pickup_address']) ?></span><span class="muted">→ <?= e($r['dropoff_address']) ?></span></td>
                             <td><?= $r['driver_name'] ? e($r['driver_name']) . '<small class="muted block">' . e($r['plate_no']) . '</small>' : '<span class="muted">—</span>' ?></td>
                             <td class="num"><?= e(money((float)$r['fare'] - (float)$r['discount'])) ?></td>
-                            <td><?= badge($r['status']) ?></td>
+                            <td><?= ride_badge($r) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     <?php if (!$recent): ?><tr><td colspan="5" class="empty">No trips yet — your rides will show up here.</td></tr><?php endif; ?>

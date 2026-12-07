@@ -25,8 +25,18 @@
         ride: parseInt(root.getAttribute('data-sos-ride'), 10),
         viewer: root.getAttribute('data-sos-viewer'),          // 'passenger' | 'driver'
         other: root.getAttribute('data-sos-other'),            // 'Your driver' | 'Your passenger'
-        number: root.getAttribute('data-sos-number')           // '911'
+        number: root.getAttribute('data-sos-number'),          // '911'
+        endedAtLoad: root.hasAttribute('data-sos-ended')       // the page was loaded after the SOS ended the trip
     };
+    // Pressing SOS ends the trip (no charge). Once the pop-up is closed the page reloads to show the ended trip.
+    var ended = cfg.endedAtLoad;
+    function markEnded() {
+        if (ended) return;
+        ended = true;
+        root.classList.add('sos-trip-ended');
+        render();
+        if (!step) setTimeout(function () { location.reload(); }, 1200);
+    }
     var otherLower = cfg.other.charAt(0).toLowerCase() + cfg.other.slice(1);
 
     function q(sel) { return root.querySelector(sel); }
@@ -99,7 +109,7 @@
         var done = arrived(), left = secondsLeft();
 
         el.banner.classList.toggle('is-arrived', done);
-        el.bannerTitle.textContent = done ? 'Help has arrived' : 'Emergency — help is on the way';
+        el.bannerTitle.textContent = (ended ? 'Trip ended · ' : '') + (done ? 'Help has arrived' : 'Emergency — help is on the way');
         el.bannerSub.textContent = whoCalled() + ' · ' + (done ? 'at ' : 'to ') + em.location;
         el.bannerEta.textContent = done ? '' : clock(left);
 
@@ -236,6 +246,7 @@
         if (em && em.other_called_at) setItem('sessionStorage', seenKey(), '1');
         step = null;
         statusMode = 'status';
+        if (ended && !cfg.endedAtLoad) location.reload();   // show the ended trip
     }
     dialog.addEventListener('close', onClosed);
 
@@ -272,6 +283,7 @@
         return fetch(cfg.url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
             .then(function (r) {
                 return r.json().catch(function () { return {}; }).then(function (d) {
+                    if (r.ok && d.ended) setTimeout(markEnded, 0);
                     return r.ok && d.emergency ? { ok: true, emergency: d.emergency }
                                                : { ok: false, error: d.error || 'Your alert could not be sent.' };
                 });
@@ -455,6 +467,7 @@
                 }
                 var hadOther = !!(em && em.other_called_at);
                 setEmergency(d.emergency);
+                if (d.ended) markEnded();
                 if (em && em.other_called_at && !hadOther) otherCalled();
             })
             .catch(function () { /* try again next time */ })

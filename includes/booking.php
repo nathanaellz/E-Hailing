@@ -12,6 +12,7 @@
 require_once __DIR__ . '/locations.php';
 require_once __DIR__ . '/payments.php';
 require_once __DIR__ . '/vouchers.php';
+require_once __DIR__ . '/commission.php';
 
 const REQUEST_TIMEOUT_MINUTES = 10;   // unaccepted requests are cancelled after this
 const PICKUP_NOTE_MAX = 120;
@@ -197,7 +198,7 @@ function driver_block_reason(array $d): ?string
 function driver_active_trip(int $driverId): ?array
 {
     $s = db()->prepare("
-        SELECT r.*, p.name AS passenger_name, p.profile_photo AS passenger_photo, p.phone AS passenger_phone, pay.status AS payment_status, pay.note AS payment_note
+        SELECT r.*, p.name AS passenger_name, p.profile_photo AS passenger_photo, p.phone AS passenger_phone, p.rating AS passenger_avg_rating, pay.status AS payment_status, pay.note AS payment_note
         FROM rides r JOIN passengers p ON p.id = r.passenger_id LEFT JOIN payments pay ON pay.ride_id = r.id
         WHERE r.driver_id = ? AND r.status IN ('accepted','ongoing') ORDER BY r.id DESC LIMIT 1");
     $s->execute([$driverId]);
@@ -210,7 +211,7 @@ function driver_open_requests(array $d): array
     $states = driver_service_states($d['state']);
     $in = implode(',', array_fill(0, count($states), '?'));
     $s = db()->prepare("
-        SELECT r.*, p.name AS passenger_name, p.profile_photo AS passenger_photo
+        SELECT r.*, p.name AS passenger_name, p.profile_photo AS passenger_photo, p.rating AS passenger_avg_rating
         FROM rides r JOIN passengers p ON p.id = r.passenger_id
         WHERE r.status = 'requested' AND r.driver_id IS NULL AND r.state IN ($in) AND r.service_type = ?
         ORDER BY r.requested_at ASC LIMIT 20");
@@ -264,10 +265,14 @@ function driver_complete_trip(array $d, int $rideId): array
             $pdo->rollBack();
             return [false, 'This trip can\'t be completed.'];
         }
-        $pdo->prepare("UPDATE rides SET status = 'completed', completed_at = NOW() WHERE id = ?")->execute([$rideId]);
+        // Crab keeps its commission (today's rate, saved on the ride); the driver earns the rest
+        $rate = commission_rate();
+        $pdo->prepare("UPDATE rides SET status = 'completed', completed_at = NOW(), commission_rate = ?, commission = ? WHERE id = ?")
+            ->execute([$rate, commission_for((float)$ride['fare'], $rate), $rideId]);
         $msg = payment_settle($ride);
         $pdo->commit();
-        return [true, 'Trip completed. ' . $msg];
+        $net = (float)$ride['fare'] - commission_for((float)$ride['fare'], $rate);
+        return [true, 'Trip completed — you earned ' . money($net) . ' (fare ' . money($ride['fare']) . ' minus the ' . format_rate($rate) . ' Crab fee). ' . $msg];
     } catch (Throwable $e) {
         $pdo->rollBack();
         throw $e;

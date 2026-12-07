@@ -1998,3 +1998,64 @@ form .chat-topic:active { transform: scale(.98); }
 .code-input { font: 700 26px/1 ui-monospace, Consolas, monospace !important; letter-spacing: .5em; text-align: center; padding: 12px !important; }
 .reset-resend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0; }
 .reset-resend .link { margin-left: auto; }
+
+/* =============================================================
+   Crab commission — admin/earnings.php, driver earnings
+   ============================================================= */
+.card.flush > .card-head.padded { padding: 18px 20px 0; }
+.kpi-value.negative { color: var(--bad); }
+.rate-now { font-size: 44px; font-weight: 800; letter-spacing: -.03em; color: var(--brand-ink); line-height: 1; }
+.rate-example { margin: 6px 0 14px; }
+.commission-form { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.commission-form .field { flex: 1 1 140px; margin: 0; }
+.rate-input { display: flex; align-items: center; gap: 6px; }
+.rate-input input { width: 100%; }
+.rate-input b { color: var(--muted); }
+.earn-sum { margin: 0 0 14px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.earn-sum > div { display: flex; justify-content: space-between; gap: 12px; }
+.earn-sum dt { color: var(--ink-2); }
+.earn-sum dd { margin: 0; font-variant-numeric: tabular-nums; }
+.earn-sum .total { padding-top: 6px; border-top: 1px solid var(--line); font-weight: 700; }
+.you-earn { font-size: 12px; font-weight: 600; color: var(--ok); }
+
+/* =============================================================
+   SOS ends the trip + two-way reviews
+   ============================================================= */
+.badge-emergency { background: var(--bad); color: #fff; }
+.badge-of-driver { background: var(--info-bg); color: var(--info); }
+.badge-of-passenger { background: var(--warn-bg, #FEF3C7); color: var(--warn, #B45309); }
+
+.sos-ended-card { display: flex; gap: 14px; align-items: flex-start; border-color: var(--bad); background: var(--bad-bg); }
+.sos-ended-card h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 17px; margin: 0 0 4px; }
+.sos-ended-card p { margin: 0; }
+.sos-ended-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: var(--bad); color: #fff; }
+
+/* Rating forms (passenger → driver, driver → passenger) */
+.rate-form, .review-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.review-comment { flex: 1 1 200px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.review-comment:focus { outline: none; border-color: var(--brand); }
+.your-review { display: block; max-width: 340px; font-style: italic; }
+.rate-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rate-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px 20px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.rate-list li:first-child { border-top: 0; padding-top: 0; }
+.rate-list .review-form { flex: 1 1 360px; justify-content: flex-end; }
+
+/* Admin → Reviews */
+.kpi-link-card { color: inherit; text-decoration: none; transition: border-color .15s; }
+.kpi-link-card:hover { border-color: var(--brand-line); }
+.review-list { list-style: none; margin: 0; padding: 0; }
+.review { padding: 16px 20px; border-top: 1px solid var(--line-soft); }
+.review:first-child { border-top: 0; }
+.review.low { box-shadow: inset 3px 0 0 var(--bad); }
+.review-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.review-head .stars { font-size: 16px; }
+.review-date { margin-left: auto; }
+.review-text { margin: 8px 0 10px; font-size: 14.5px; color: var(--ink); }
+.review-text.none { color: var(--muted); font-style: italic; font-size: 13px; }
+.review-people { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.person-mini { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-size: 13px; font-weight: 600; }
+.person-mini span { display: flex; flex-direction: column; line-height: 1.2; }
+.person-mini small { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.person-mini:hover span { color: var(--brand-ink); }
+.review-arrow { color: var(--muted); display: inline-flex; }
+@media (max-width: 640px) { .review-date { margin-left: 0; width: 100%; } }

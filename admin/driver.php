@@ -207,7 +207,7 @@ admin_header($d['name'], 'drivers');
                             <td class="route"><span><?= e($t['pickup_address']) ?></span><span class="muted">→ <?= e($t['dropoff_address']) ?></span></td>
                             <td><?= e($t['passenger']) ?></td>
                             <td class="num"><?= e(money($t['fare'])) ?></td>
-                            <td><?= badge($t['status']) ?></td>
+                            <td><?= ride_badge($t) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     <?php if (!$trips): ?><tr><td colspan="5" class="empty">No trips yet.</td></tr><?php endif; ?>

@@ -123,5 +123,6 @@ function rating_form(array $ride, string $back, string $qs = ''): string
         $id = 'r' . (int)$ride['id'] . 's' . $i;
         $h .= '<input type="radio" name="stars" value="' . $i . '" id="' . $id . '" required><label for="' . $id . '" title="' . $i . ' star' . ($i > 1 ? 's' : '') . '">★</label>';
     }
-    return $h . '</fieldset><button class="btn btn-sm btn-outline">Rate</button></form>';
+    return $h . '</fieldset><input type="text" name="comment" maxlength="300" placeholder="Add a short review (optional)" aria-label="Review (optional)" class="review-comment">'
+        . '<button class="btn btn-sm btn-outline">Rate</button></form>';
 }

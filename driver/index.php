@@ -130,7 +130,7 @@ driver_header('Home', 'home');
                         <td class="route"><span><?= e($t['pickup_address']) ?></span><span class="muted">→ <?= e($t['dropoff_address']) ?></span></td>
                         <td class="num"><?= e(money($t['fare'])) ?></td>
                         <td><?= $t['rating'] ? '<span class="rating">' . icon('star', 14) . ' ' . (int)$t['rating'] . '</span>' : '<span class="muted">—</span>' ?></td>
-                        <td><?= badge($t['status']) ?></td>
+                        <td><?= ride_badge($t) ?></td>
                         <td><a class="icon-btn" href="<?= e(url('driver/messages.php?ride=' . $t['id'])) ?>" title="Message <?= e($t['passenger_name']) ?>" aria-label="Message <?= e($t['passenger_name']) ?>"><?= icon('chat', 16) ?></a></td>
                     </tr>
                 <?php endforeach; ?>

@@ -225,6 +225,8 @@
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (d) {
                     if (!d || (d.status === status && String(d.driver) === driver)) return;
+                    // An emergency call is on screen: emergency.js reloads the page when it's closed
+                    if (document.querySelector('[data-sos-dialog][open]')) return;
                     // The driver pressed Start trip / Complete trip: let the trip road show 100% first
                     var road = document.querySelector('[data-trip-road]');
                     // (d.last is the trip on this page — after "Complete trip" there's no live trip any more)

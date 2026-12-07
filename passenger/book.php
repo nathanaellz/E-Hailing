@@ -106,6 +106,8 @@ if (!$live) {
     $s->execute([$pid]);
     $justDone = $s->fetch() ?: null;
 }
+// Ended with the SOS button? Keep it (and the help tracker) on the page for a while
+$sosRide = !$live ? emergency_recent_ride('passenger', $pid) : null;
 $livePayment = $live ? payment_for_ride((int)$live['id']) : null;
 $donePayment = $justDone ? payment_for_ride((int)$justDone['id']) : null;
 
@@ -190,6 +192,11 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
 
     <?php if ($p['status'] === 'suspended'): ?>
         <div class="flash flash-error">Your account is suspended, so booking is turned off. Contact <a class="link" href="<?= e(url('passenger/messages.php?support=1')) ?>">Crab Support</a>.</div>
+    <?php endif; ?>
+
+    <?php if ($sosRide): ?>
+        <?= emergency_ended_card($sosRide, 'passenger') ?>
+        <?= trip_road($sosRide, 'passenger') ?>
     <?php endif; ?>
 
     <?php if ($justDone): ?>
@@ -395,7 +402,8 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
     <link rel="stylesheet" href="<?= e(asset('assets/vendor/leaflet/leaflet.css')) ?>">
     <script src="<?= e(asset('assets/vendor/leaflet/leaflet.js')) ?>" defer></script>
     <script src="<?= e(asset('assets/js/map-picker.js')) ?>" defer></script>
-<?php elseif ($live['driver_id']): ?>
+<?php endif; ?>
+<?php if (($live && $live['driver_id']) || $sosRide): ?>
     <script src="<?= e(asset('assets/js/trip-road.js')) ?>" defer></script>
     <script src="<?= e(asset('assets/js/emergency.js')) ?>" defer></script>
 <?php endif; ?>

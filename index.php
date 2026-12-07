@@ -9,7 +9,8 @@ require __DIR__ . '/includes/db.php';
 require __DIR__ . '/includes/helpers.php';
 require __DIR__ . '/includes/ui.php';
 require __DIR__ . '/includes/locations.php';
-require __DIR__ . '/includes/trip_road.php';   // the top-down car drawing for the trip card
+require __DIR__ . '/includes/trip_road.php';         // the top-down car drawing for the trip card
+require_once __DIR__ . '/includes/commission.php';   // the current commission, for "Drive with Crab"
 
 $stats = ['drivers' => 0, 'rides' => 0, 'rating' => null];
 try {
@@ -271,7 +272,7 @@ $year = date('Y');
                 <div>
                     <span class="eyebrow">Drive with Crab</span>
                     <h2>Earn on your own schedule</h2>
-                    <p>Drive in your own state: you get ride requests that start there. Go online when it suits you, accept the requests you want, and keep track of every ringgit in your earnings dashboard. When a passenger uses a voucher, Crab pays the discount, so you still earn the full fare.</p>
+                    <p>Drive in your own state: you get ride requests that start there. Go online when it suits you, accept the requests you want, and keep track of every ringgit in your earnings dashboard. You keep <?= e(format_rate(100 - commission_rate())) ?> of every fare (Crab's fee is <?= e(format_rate(commission_rate())) ?>), and when a passenger uses a voucher, Crab pays the discount — not you.</p>
                     <a class="btn btn-primary btn-lg" href="<?= e(url('driver/register.php')) ?>">Apply to drive <?= icon('arrow', 18) ?></a>
                 </div>
                 <div class="req-card">

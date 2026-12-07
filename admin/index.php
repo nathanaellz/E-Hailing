@@ -112,7 +112,7 @@ $pendingDrivers = $pdo->query("
 ")->fetchAll();
 
 $topDrivers = $pdo->query("
-    SELECT d.id, d.name, d.vehicle_model, d.rating, COUNT(r.id) AS trips, SUM(r.fare) AS earned
+    SELECT d.id, d.name, d.vehicle_model, d.rating, COUNT(r.id) AS trips, SUM(r.fare - COALESCE(r.commission, 0)) AS earned
     FROM drivers d
     JOIN rides r ON r.driver_id = d.id AND r.status='completed'
                  AND r.completed_at >= CURDATE() - INTERVAL 6 DAY
@@ -215,7 +215,7 @@ admin_header('Dashboard', 'dashboard');
                         <td><?= e($r['passenger']) ?></td>
                         <td><?= $r['driver'] ? e($r['driver']) : '<span class="muted">Unassigned</span>' ?></td>
                         <td class="num"><?= e(money($r['fare'])) ?></td>
-                        <td><?= badge($r['status']) ?></td>
+                        <td><?= ride_badge($r) ?></td>
                     </tr>
                 <?php endforeach; ?>
                 <?php if (!$liveRides): ?><tr><td colspan="6" class="empty">No rides yet.</td></tr><?php endif; ?>

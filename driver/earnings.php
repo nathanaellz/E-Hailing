@@ -2,9 +2,10 @@
 /**
  * Driver → Earnings: totals for a period (vs the period before), a daily/monthly chart,
  * cash vs cashless split, and a trip-by-trip breakdown.
- * Earnings = fares of completed trips.
+ * Earnings = fares of completed trips minus Crab's commission (includes/commission.php).
  */
 require __DIR__ . '/../includes/driver_auth.php';
+require_once __DIR__ . '/../includes/commission.php';
 require __DIR__ . '/../includes/driver_layout.php';
 require __DIR__ . '/../includes/charts.php';
 $d = require_driver();
@@ -33,7 +34,8 @@ if ($P['unit'] === 'day') {
 
 /* ---------- Totals (this period vs the one before) ---------- */
 $sum = $pdo->prepare("
-    SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS earned, COALESCE(SUM(distance_km), 0) AS km,
+    SELECT COUNT(*) AS trips, COALESCE(SUM(fare - COALESCE(commission, 0)), 0) AS earned, COALESCE(SUM(fare), 0) AS fares,
+           COALESCE(SUM(commission), 0) AS fee, COALESCE(SUM(distance_km), 0) AS km,
            COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN fare - discount END), 0) AS cash   -- cash in hand (promos are paid by Crab)
     FROM rides WHERE driver_id = ? AND status = 'completed' AND completed_at >= ? AND completed_at < ?
 ");
@@ -47,7 +49,10 @@ $trips    = (int)$now['trips'];
 $perTrip  = $trips ? $earned / $trips : 0;
 $perKm    = (float)$now['km'] > 0 ? $earned / (float)$now['km'] : 0;
 $cash     = (float)$now['cash'];
-$cashless = $earned - $cash;
+$payout   = $earned - $cash;      // what Crab pays out (cash is already in hand); negative = fees owed on cash trips
+$fares    = (float)$now['fares'];
+$fee      = (float)$now['fee'];
+$rateNow  = commission_rate();
 
 function change_chip(float $now, float $before, string $label, bool $isMoney = false): string
 {
@@ -60,7 +65,7 @@ function change_chip(float $now, float $before, string $label, bool $isMoney = f
 /* ---------- Chart series ---------- */
 $fmtKey = $P['unit'] === 'day' ? '%Y-%m-%d' : '%Y-%m';
 $s = $pdo->prepare("
-    SELECT DATE_FORMAT(completed_at, '$fmtKey') AS k, SUM(fare) AS earned, COUNT(*) AS trips
+    SELECT DATE_FORMAT(completed_at, '$fmtKey') AS k, SUM(fare - COALESCE(commission, 0)) AS earned, COUNT(*) AS trips
     FROM rides WHERE driver_id = ? AND status = 'completed' AND completed_at >= ?
     GROUP BY k
 ");
@@ -90,7 +95,7 @@ $best = $series ? array_reduce($series, fn($c, $p) => $p['value'] > ($c['value']
 
 /* ---------- Payment split ---------- */
 $s = $pdo->prepare("
-    SELECT payment_method AS m, COUNT(*) AS n, SUM(fare) AS amt
+    SELECT payment_method AS m, COUNT(*) AS n, SUM(fare - COALESCE(commission, 0)) AS amt
     FROM rides WHERE driver_id = ? AND status = 'completed' AND completed_at >= ?
     GROUP BY payment_method ORDER BY amt DESC
 ");
@@ -102,7 +107,7 @@ $payShare = array_map(fn($r) => ['label' => $payLabels[$r['m']] ?? $r['m'], 'val
 /* ---------- Trip breakdown (paginated) ---------- */
 [$page, $perPage, $offset, $pages] = paginate($trips, 10);
 $s = $pdo->prepare("
-    SELECT r.id, r.pickup_address, r.dropoff_address, r.distance_km, r.fare, r.payment_method, r.completed_at, r.rating,
+    SELECT r.id, r.pickup_address, r.dropoff_address, r.distance_km, r.fare, r.commission, r.commission_rate, r.payment_method, r.completed_at, r.rating,
            p.name AS passenger
     FROM rides r JOIN passengers p ON p.id = r.passenger_id
     WHERE r.driver_id = ? AND r.status = 'completed' AND r.completed_at >= ?
@@ -170,9 +175,18 @@ driver_header('Earnings', 'earnings');
 
     <article class="card">
         <header class="card-head"><div><h2>How you were paid</h2><p class="muted">Last <?= e($P['label']) ?></p></div></header>
+        <dl class="earn-sum">
+            <div><dt>Trip fares</dt><dd><?= e(money($fares)) ?></dd></div>
+            <div><dt>Crab fee <span class="muted">(currently <?= e(format_rate($rateNow)) ?>)</span></dt><dd>− <?= e(money($fee)) ?></dd></div>
+            <div class="total"><dt>You earned</dt><dd><?= e(money($earned)) ?></dd></div>
+        </dl>
         <div class="stat-pair">
             <div><span class="stat-big"><?= e(money($cash)) ?></span><span class="muted">cash collected from passengers</span></div>
-            <div><span class="stat-big"><?= e(money($cashless)) ?></span><span class="muted">card &amp; wallet, paid out by Crab</span></div>
+            <?php if ($payout >= 0): ?>
+                <div><span class="stat-big"><?= e(money($payout)) ?></span><span class="muted">paid out by Crab (card &amp; wallet trips, after fees)</span></div>
+            <?php else: ?>
+                <div><span class="stat-big"><?= e(money(-$payout)) ?></span><span class="muted">Crab fees owed on cash trips (taken from your next card &amp; wallet trips)</span></div>
+            <?php endif; ?>
         </div>
         <h3 class="sub-head">By payment method</h3>
         <?= $payShare ? share_bars($payShare) : '<p class="empty small">No payments in this period.</p>' ?>
@@ -197,7 +211,7 @@ driver_header('Earnings', 'earnings');
     <?php else: ?>
     <div class="table-wrap">
         <table class="table">
-            <thead><tr><th>Completed</th><th>Route</th><th>Passenger</th><th class="num">Distance</th><th>Payment</th><th>Rating</th><th class="num">Fare</th></tr></thead>
+            <thead><tr><th>Completed</th><th>Route</th><th>Passenger</th><th class="num">Distance</th><th>Payment</th><th>Rating</th><th class="num">Fare</th><th class="num">Crab fee</th><th class="num">You earned</th></tr></thead>
             <tbody>
             <?php foreach ($rows as $r): ?>
                 <tr>
@@ -207,7 +221,9 @@ driver_header('Earnings', 'earnings');
                     <td class="num"><?= e(number_format($r['distance_km'], 1)) ?> km</td>
                     <td><?= e($payLabels[$r['payment_method']] ?? $r['payment_method']) ?></td>
                     <td><?= $r['rating'] ? '<span class="rating">' . icon('star', 14) . ' ' . (int)$r['rating'] . '</span>' : '<span class="muted">—</span>' ?></td>
-                    <td class="num"><strong><?= e(money($r['fare'])) ?></strong></td>
+                    <td class="num"><?= e(money($r['fare'])) ?></td>
+                    <td class="num muted">− <?= e(money($r['commission'] ?? 0)) ?><?php if ($r['commission_rate'] !== null): ?><small class="block"><?= e(format_rate((float)$r['commission_rate'])) ?></small><?php endif; ?></td>
+                    <td class="num"><strong><?= e(money((float)$r['fare'] - (float)($r['commission'] ?? 0))) ?></strong></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
