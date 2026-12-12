@@ -14,7 +14,8 @@
  *  - Pressing it ENDS THE TRIP straight away (rides.cancelled_by = 'emergency', shown with an
  *    "Emergency" tag) and cancels the payment, so the passenger isn't charged.
  *  - The ended trip stays on both people's pages for EMERGENCY_SHOW_MINUTES so the help tracker
- *    (on the way / arrived) can still be followed — see emergency_recent_ride().
+ *    (on the way / arrived) can still be followed — see emergency_recent_ride(). Each person can
+ *    press "OK" on the ended-trip card to stop seeing it sooner (emergency_dismiss()).
  *  - If the other person presses it too, their time is recorded and the SAME help is used.
  *  - Both pages poll passenger/emergency.php or driver/emergency.php (JSON) every few seconds,
  *    so each side sees when the other one called and whether help is on the way or has arrived.
@@ -98,6 +99,7 @@ function emergency_recent_ride(string $viewer, int $userId): ?array
         JOIN passengers p ON p.id = r.passenger_id
         LEFT JOIN drivers d ON d.id = r.driver_id
         WHERE $col = ? AND r.cancelled_by = 'emergency' AND r.cancelled_at >= NOW() - INTERVAL " . EMERGENCY_SHOW_MINUTES . " MINUTE
+          AND e.{$viewer}_dismissed_at IS NULL
         ORDER BY r.cancelled_at DESC, e.id DESC LIMIT 1");
     $s->execute([$userId]);
     $r = $s->fetch();
@@ -106,6 +108,20 @@ function emergency_recent_ride(string $viewer, int $userId): ?array
     $r['status'] = $r['sos_trip_status'];
     $r['emergency_ended'] = true;
     return $r;
+}
+
+/**
+ * "OK" on the ended-trip card: stop showing this emergency trip to $viewer. The other person
+ * still sees it until they press OK too (or EMERGENCY_SHOW_MINUTES pass).
+ */
+function emergency_dismiss(string $viewer, int $userId, int $rideId): bool
+{
+    $viewer = $viewer === 'driver' ? 'driver' : 'passenger';
+    $s = db()->prepare("UPDATE ride_emergencies e JOIN rides r ON r.id = e.ride_id
+                        SET e.{$viewer}_dismissed_at = NOW()
+                        WHERE r.id = ? AND r.{$viewer}_id = ? AND r.cancelled_by = 'emergency' AND e.{$viewer}_dismissed_at IS NULL");
+    $s->execute([$rideId, $userId]);
+    return $s->rowCount() > 0;
 }
 
 /** What the page needs to show, from the point of view of $viewer ('passenger' or 'driver'). */
@@ -135,6 +151,10 @@ function emergency_ended_card(array $ride, string $viewer): string
         . '<div><h2>Trip #' . (int)$ride['id'] . ' ended because of an emergency <span class="badge badge-emergency">Emergency</span></h2>'
         . '<p class="muted">' . e($ride['pickup_address']) . ' → ' . e($ride['dropoff_address']) . '. ' . $who
         . ' Follow the help below.' . ($viewer === 'passenger' ? ' Need anything else? Contact <a class="link" href="' . e(url('passenger/messages.php?support=1&about=' . (int)$ride['id'])) . '">Crab Support</a>.' : '') . '</p></div>'
+        // OK: hide this ended trip (only for this person); posts to the page it's on
+        . '<form method="post" class="sos-ended-ok">' . csrf_field()
+        . '<input type="hidden" name="action" value="sos_dismiss"><input type="hidden" name="ride_id" value="' . (int)$ride['id'] . '">'
+        . '<button class="btn btn-primary btn-sm" title="Stop showing this trip">' . icon('check', 15) . ' OK</button></form>'
         . '</article>';
 }
 

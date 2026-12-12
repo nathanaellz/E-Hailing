@@ -67,6 +67,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('passenger/book.php');
         }
         $v = array_merge($v, array_intersect_key($_POST, $v));
+    } elseif ($action === 'sos_dismiss') {   // "OK" on the "Trip ended because of an emergency" card
+        emergency_dismiss('passenger', $pid, (int)($_POST['ride_id'] ?? 0));
+        redirect('passenger/book.php');
     } elseif ($action === 'cancel') {
         $ok = booking_cancel_by_passenger($pid, (int)($_POST['ride_id'] ?? 0));
         flash($ok ? 'success' : 'error', $ok ? 'Trip cancelled. You have not been charged.' : 'This trip can\'t be cancelled any more — it has already started.');

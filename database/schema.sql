@@ -12,6 +12,7 @@ USE crab_db;
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS app_settings;
 DROP TABLE IF EXISTS wallet_topups;
+DROP TABLE IF EXISTS ride_rejections;
 DROP TABLE IF EXISTS ride_emergencies;
 DROP TABLE IF EXISTS wallet_transactions;
 DROP TABLE IF EXISTS payments;
@@ -356,11 +357,27 @@ CREATE TABLE ride_emergencies (
   location             VARCHAR(255)  NOT NULL,          -- where help is sent
   passenger_called_at  DATETIME      NULL,
   driver_called_at     DATETIME      NULL,
+  passenger_dismissed_at DATETIME    NULL,              -- pressed "OK" on the ended-trip card (stops showing it)
+  driver_dismissed_at  DATETIME      NULL,
   help_arrives_at      DATETIME      NOT NULL,
   created_at           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_emergency_ride   FOREIGN KEY (ride_id)   REFERENCES rides(id)   ON DELETE CASCADE,
   CONSTRAINT fk_emergency_driver FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE,
   UNIQUE KEY uq_emergency_leg (ride_id, driver_id, trip_status)
+) ENGINE=InnoDB;
+
+-- -------------------------------------------------------------
+-- Ride requests a driver rejected (or handed back). Hidden for that
+-- driver only — other drivers in the area still see the request.
+-- -------------------------------------------------------------
+CREATE TABLE ride_rejections (
+  ride_id      INT UNSIGNED NOT NULL,
+  driver_id    INT UNSIGNED NOT NULL,
+  rejected_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (ride_id, driver_id),
+  KEY idx_rejection_driver (driver_id),
+  CONSTRAINT fk_rejection_ride   FOREIGN KEY (ride_id)   REFERENCES rides(id)   ON DELETE CASCADE,
+  CONSTRAINT fk_rejection_driver FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------
