@@ -79,7 +79,7 @@ $total->execute($params);
 $stmt = $pdo->prepare("
     SELECT d.*,
            (SELECT COUNT(*) FROM rides r WHERE r.driver_id = d.id AND r.status = 'completed') AS trips,
-           (SELECT COALESCE(SUM(fare),0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'completed') AS earned,
+           (SELECT COALESCE(SUM(fare - COALESCE(commission, 0)),0) FROM rides r WHERE r.driver_id = d.id AND r.status = 'completed') AS earned,
            (SELECT COUNT(*) FROM driver_change_requests c WHERE c.driver_id = d.id AND c.status = 'pending') AS has_request
     FROM drivers d
     $whereSql

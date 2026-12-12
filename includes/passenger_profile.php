@@ -11,6 +11,7 @@
 
 require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/states.php';
+require_once __DIR__ . '/ratings.php';
 
 const PAYMENT_METHODS = ['cash' => 'Cash', 'card' => 'Card', 'wallet' => 'CrabPay wallet'];
 const GENDERS = ['' => 'Prefer not to say', 'male' => 'Male', 'female' => 'Female'];
@@ -129,7 +130,7 @@ function passenger_stats(int $passengerId): array
         SELECT
           COUNT(*)                                                             AS rides,
           SUM(status = 'completed')                                            AS completed,
-          SUM(status = 'cancelled')                                            AS cancelled,
+          SUM(status = 'cancelled' AND COALESCE(cancelled_by, '') <> 'emergency') AS cancelled,   -- an SOS isn't a cancellation
           COALESCE(SUM(CASE WHEN status='completed' THEN fare END), 0)         AS spent,
           COALESCE(SUM(CASE WHEN status='completed' AND completed_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01') THEN fare END), 0) AS spent_month,
           SUM(status = 'completed' AND completed_at >= DATE_FORMAT(CURDATE(), '%Y-%m-01')) AS rides_month,
@@ -211,14 +212,16 @@ function count_passenger_rides(int $passengerId, ?string $status): int
  *
  * @return array{0: bool, 1: string} [success, message]
  */
-function rate_ride(int $passengerId, int $rideId, int $stars): array
+function rate_ride(int $passengerId, int $rideId, int $stars, string $comment = ''): array
 {
     if ($stars < 1 || $stars > 5) return [false, 'Choose between 1 and 5 stars.'];
+    [$comment, $err] = clean_review($comment);
+    if ($err) return [false, $err];
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $upd = $pdo->prepare("UPDATE rides SET rating = ? WHERE id = ? AND passenger_id = ? AND status = 'completed' AND rating IS NULL AND driver_id IS NOT NULL");
-        $upd->execute([$stars, $rideId, $passengerId]);
+        $upd = $pdo->prepare("UPDATE rides SET rating = ?, rating_comment = ?, rated_at = NOW() WHERE id = ? AND passenger_id = ? AND status = 'completed' AND rating IS NULL AND driver_id IS NOT NULL");
+        $upd->execute([$stars, $comment, $rideId, $passengerId]);
         if ($upd->rowCount() === 0) {
             $pdo->rollBack();
             return [false, 'This trip can\'t be rated (it may already have a rating).'];

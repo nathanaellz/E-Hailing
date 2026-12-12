@@ -25,7 +25,9 @@ function admin_header(string $title, string $active = ''): void
         'drivers'    => ['Drivers',    'admin/drivers.php',    'driver'],
         'passengers' => ['Passengers', 'admin/passengers.php', 'users'],
         'payments'   => ['Payments',   'admin/payments.php',   'money'],
+        'earnings'   => ['Earnings',   'admin/earnings.php',   'wallet'],
         'vouchers'   => ['Vouchers',   'admin/vouchers.php',   'tag'],
+        'reviews'    => ['Reviews',    'admin/reviews.php',    'star'],
         'support'    => ['Support',    'admin/support.php',    'chat'],
         'settings'   => ['Settings',   'admin/profile.php',    'settings'],
     ];

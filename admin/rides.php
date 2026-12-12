@@ -5,7 +5,7 @@ require_admin();
 
 $pdo = db();
 
-$statuses = ['all' => 'All', 'live' => 'Live', 'completed' => 'Completed', 'cancelled' => 'Cancelled'];
+$statuses = ['all' => 'All', 'live' => 'Live', 'completed' => 'Completed', 'cancelled' => 'Cancelled', 'emergency' => 'Emergency'];
 $status = $_GET['status'] ?? 'all';
 if (!isset($statuses[$status])) $status = 'all';
 $q    = trim((string)($_GET['q'] ?? ''));
@@ -19,6 +19,8 @@ $where = [];
 $params = [];
 if ($status === 'live') {
     $where[] = "r.status IN ('requested','accepted','ongoing')";
+} elseif ($status === 'emergency') {
+    $where[] = "r.cancelled_by = 'emergency'";
 } elseif ($status !== 'all') {
     $where[] = 'r.status = ?'; $params[] = $status;
 }
@@ -106,7 +108,7 @@ admin_header('Rides', 'rides');
                     <td class="num"><?= e(number_format($r['distance_km'], 1)) ?> km</td>
                     <td class="num"><?= e(money($r['fare'])) ?></td>
                     <td><?= e($payLabels[$r['payment_method']] ?? $r['payment_method']) ?></td>
-                    <td><?= badge($r['status']) ?></td>
+                    <td><?= ride_badge($r) ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$rides): ?>

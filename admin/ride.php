@@ -70,7 +70,7 @@ admin_header('Ride #' . $ride['id'], 'rides');
                 <h2>Trip details</h2>
                 <p class="muted">Requested <?= e(fmt_datetime($ride['requested_at'])) ?></p>
             </div>
-            <?= badge($ride['status']) ?>
+            <?= ride_badge($ride) ?>
         </header>
 
         <ol class="route-line">
@@ -81,12 +81,14 @@ admin_header('Ride #' . $ride['id'], 'rides');
         <dl class="facts">
             <div><dt>Fare</dt><dd><?= e(money($ride['fare'])) ?><?php if ((float)$ride['discount'] > 0): ?><small class="muted block">Passenger paid <?= e(money((float)$ride['fare'] - (float)$ride['discount'])) ?></small><?php endif; ?></dd></div>
             <?php if ($ride['voucher_code']): ?><div><dt>Promo voucher</dt><dd><?php if ($ride['voucher_id']): ?><a class="link mono" href="<?= e(url('admin/voucher_edit.php?id=' . $ride['voucher_id'])) ?>"><?= e($ride['voucher_code']) ?></a><?php else: ?><span class="mono"><?= e($ride['voucher_code']) ?></span><?php endif; ?> · −<?= e(money($ride['discount'])) ?><small class="muted block">paid by Crab</small></dd></div><?php endif; ?>
+            <?php if ($ride['commission'] !== null): ?><div><dt>Crab commission</dt><dd><?= e(money($ride['commission'])) ?> <span class="muted">(<?= e(rtrim(rtrim(number_format((float)$ride['commission_rate'], 2), '0'), '.')) ?>%)</span><small class="muted block">Driver earned <?= e(money((float)$ride['fare'] - (float)$ride['commission'])) ?></small></dd></div><?php endif; ?>
             <div><dt>Distance</dt><dd><?= e(number_format($ride['distance_km'], 1)) ?> km</dd></div>
             <div><dt>Ride type</dt><dd><?= e(FARES[$ride['service_type']]['label'] ?? $ride['service_type']) ?> · <?= e(state_label($ride['state'])) ?></dd></div>
             <div><dt>Completed</dt><dd><?= e(fmt_datetime($ride['completed_at'])) ?></dd></div>
-            <?php if ($ride['cancelled_by']): ?><div><dt>Cancelled</dt><dd><?= e(fmt_datetime($ride['cancelled_at'])) ?><small class="muted block">by <?= e($ride['cancelled_by'] === 'system' ? 'system (no driver found)' : $ride['cancelled_by']) ?></small></dd></div><?php endif; ?>
+            <?php if ($ride['cancelled_by']): ?><div><dt><?= $ride['cancelled_by'] === 'emergency' ? 'Ended' : 'Cancelled' ?></dt><dd><?= e(fmt_datetime($ride['cancelled_at'])) ?><small class="muted block"><?= e($ride['cancelled_by'] === 'emergency' ? 'by the emergency (SOS) button — no charge' : 'by ' . ($ride['cancelled_by'] === 'system' ? 'system (no driver found)' : $ride['cancelled_by'])) ?></small></dd></div><?php endif; ?>
             <?php if ($ride['pickup_note']): ?><div><dt>Pick-up note</dt><dd>“<?= e($ride['pickup_note']) ?>”</dd></div><?php endif; ?>
-            <div><dt>Passenger rating</dt><dd><?= $ride['rating'] ? str_repeat('★', (int)$ride['rating']) . '<span class="muted">' . str_repeat('★', 5 - (int)$ride['rating']) . '</span>' : '<span class="muted">Not rated</span>' ?></dd></div>
+            <div><dt>Passenger's rating of the driver</dt><dd><?= $ride['rating'] ? str_repeat('★', (int)$ride['rating']) . '<span class="muted">' . str_repeat('★', 5 - (int)$ride['rating']) . '</span>' : '<span class="muted">Not rated</span>' ?><?php if ($ride['rating_comment']): ?><small class="muted block">“<?= e($ride['rating_comment']) ?>”</small><?php endif; ?></dd></div>
+            <div><dt>Driver's rating of the passenger</dt><dd><?= $ride['passenger_rating'] ? str_repeat('★', (int)$ride['passenger_rating']) . '<span class="muted">' . str_repeat('★', 5 - (int)$ride['passenger_rating']) . '</span>' : '<span class="muted">Not rated</span>' ?><?php if ($ride['passenger_rating_comment']): ?><small class="muted block">“<?= e($ride['passenger_rating_comment']) ?>”</small><?php endif; ?></dd></div>
         </dl>
 
         <div class="card-actions">

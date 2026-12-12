@@ -668,3 +668,32 @@ FROM (
 ) s
 JOIN drivers d ON d.email = s.email
 WHERE NOT EXISTS (SELECT 1 FROM driver_documents x WHERE x.driver_id = d.id AND x.doc_type = s.doc_type);
+
+-- -------------------------------------------------------------
+-- Crab's commission on the demo trips (10%, the default rate)
+-- -------------------------------------------------------------
+UPDATE rides SET commission_rate = 10.00, commission = ROUND(fare * 0.10, 2) WHERE status = 'completed';
+
+-- -------------------------------------------------------------
+-- Reviews both ways: when passengers rated their drivers (plus a few comments),
+-- and drivers' ratings of their passengers
+-- -------------------------------------------------------------
+-- When the existing passenger ratings were given (shortly after each trip), plus a few comments
+UPDATE rides SET rated_at = completed_at + INTERVAL (10 + id % 50) MINUTE WHERE rating IS NOT NULL AND rated_at IS NULL;
+UPDATE rides SET rating_comment = CASE rating
+      WHEN 5 THEN ELT(1 + id % 4, 'Very friendly driver and a clean car.', 'Smooth ride, arrived early. Thank you!', 'Great conversation and safe driving.', 'Helped me with my luggage, excellent.')
+      WHEN 4 THEN ELT(1 + id % 3, 'Good trip, a little late for pick-up.', 'Nice driver, the car was a bit warm.', 'Safe driving, would ride again.')
+      ELSE ELT(1 + id % 3, 'Took a longer route than the map showed.', 'Driver was on the phone during the trip.', 'Car smelled of smoke.') END
+WHERE rating IS NOT NULL AND rating_comment IS NULL AND id % 3 = 0;
+
+-- Demo: drivers rated about two thirds of their completed trips' passengers
+UPDATE rides SET passenger_rating = CASE WHEN id % 11 = 0 THEN 3 WHEN id % 5 = 0 THEN 4 ELSE 5 END,
+                 passenger_rated_at = completed_at + INTERVAL (2 + id % 9) MINUTE,
+                 passenger_rating_comment = CASE
+                     WHEN id % 11 = 0 THEN 'Kept me waiting at the pick-up for 10 minutes.'
+                     WHEN id % 7 = 0 THEN 'Polite passenger, ready at the pick-up point.'
+                     WHEN id % 13 = 0 THEN 'Friendly and easy to find. Thanks!' ELSE NULL END
+WHERE status = 'completed' AND driver_id IS NOT NULL AND passenger_rating IS NULL AND id % 3 <> 0;
+
+UPDATE passengers p SET p.rating = (SELECT ROUND(AVG(r.passenger_rating), 2) FROM rides r WHERE r.passenger_id = p.id AND r.passenger_rating IS NOT NULL),
+                        p.updated_at = p.updated_at;

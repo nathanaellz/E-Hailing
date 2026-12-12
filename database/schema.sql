@@ -10,6 +10,7 @@ CREATE DATABASE IF NOT EXISTS crab_db
 USE crab_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS app_settings;
 DROP TABLE IF EXISTS wallet_topups;
 DROP TABLE IF EXISTS ride_emergencies;
 DROP TABLE IF EXISTS wallet_transactions;
@@ -57,6 +58,7 @@ CREATE TABLE passengers (
   emergency_phone   VARCHAR(20)   NULL,
   preferred_payment ENUM('cash','card','wallet') NOT NULL DEFAULT 'cash',
   wallet_balance    DECIMAL(10,2) NOT NULL DEFAULT 0.00,   -- CrabPay wallet (see wallet_transactions)
+  rating            DECIMAL(3,2)  NULL,          -- average of the ratings drivers gave them
   status            ENUM('active','suspended') NOT NULL DEFAULT 'active',
   status_note       VARCHAR(255)  NULL,          -- admin reason shown to the passenger when suspended
   last_login_at     DATETIME      NULL,
@@ -168,9 +170,16 @@ CREATE TABLE rides (
   voucher_id       INT UNSIGNED  NULL,                   -- promo voucher used, if any
   voucher_code     VARCHAR(20)   NULL,                   -- kept for receipts even if the voucher is deleted
   discount         DECIMAL(8,2)  NOT NULL DEFAULT 0,     -- paid by Crab; the passenger pays fare - discount
+  commission_rate  DECIMAL(5,2)  NULL,                  -- % Crab keeps, saved when the trip is completed
+  commission       DECIMAL(8,2)  NULL,                  -- Crab's cut; the driver earns fare - commission
   payment_method   ENUM('cash','card','wallet') NOT NULL DEFAULT 'cash',
   status           ENUM('requested','accepted','ongoing','completed','cancelled') NOT NULL DEFAULT 'requested',
-  rating           TINYINT UNSIGNED NULL,
+  rating           TINYINT UNSIGNED NULL,          -- the passenger's rating of the driver (1-5)
+  rating_comment   VARCHAR(300)  NULL,            -- … and their written review (optional)
+  rated_at         DATETIME      NULL,
+  passenger_rating         TINYINT UNSIGNED NULL,  -- the driver's rating of the passenger (1-5)
+  passenger_rating_comment VARCHAR(300)  NULL,
+  passenger_rated_at       DATETIME      NULL,
   service_type     ENUM('car','premium','bike') NOT NULL DEFAULT 'car',
   state            ENUM('johor','kedah','kelantan','kuala_lumpur','labuan','melaka','negeri_sembilan','pahang','perak',
                          'perlis','pulau_pinang','putrajaya','sabah','sarawak','selangor','terengganu') NOT NULL DEFAULT 'kuala_lumpur',  -- state of the pick-up point
@@ -180,7 +189,7 @@ CREATE TABLE rides (
   started_at       DATETIME      NULL,
   completed_at     DATETIME      NULL,
   cancelled_at     DATETIME      NULL,
-  cancelled_by     ENUM('passenger','driver','admin','system') NULL,
+  cancelled_by     ENUM('passenger','driver','admin','system','emergency') NULL,   -- emergency = ended with the SOS button (no charge)
   CONSTRAINT fk_rides_passenger FOREIGN KEY (passenger_id) REFERENCES passengers(id) ON DELETE CASCADE,
   CONSTRAINT fk_rides_driver    FOREIGN KEY (driver_id)    REFERENCES drivers(id)    ON DELETE SET NULL,
   CONSTRAINT fk_rides_voucher   FOREIGN KEY (voucher_id)   REFERENCES vouchers(id)   ON DELETE SET NULL,
@@ -381,6 +390,18 @@ CREATE TABLE wallet_topups (
   UNIQUE KEY uq_topup_reference (reference),
   INDEX idx_topup_passenger (passenger_id, status)
 ) ENGINE=InnoDB;
+
+-- -------------------------------------------------------------
+-- Settings an admin can change (commission_rate = % of each fare Crab keeps)
+-- -------------------------------------------------------------
+CREATE TABLE app_settings (
+  name        VARCHAR(50)   PRIMARY KEY,
+  value       VARCHAR(255)  NOT NULL,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  updated_by  INT UNSIGNED  NULL,
+  CONSTRAINT fk_settings_admin FOREIGN KEY (updated_by) REFERENCES admins(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+INSERT INTO app_settings (name, value) VALUES ('commission_rate', '10');
 
 -- -------------------------------------------------------------
 -- Default admin account

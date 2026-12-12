@@ -285,10 +285,10 @@ function driver_stats(int $driverId): array
     $s = db()->prepare("
         SELECT
           SUM(status = 'completed')                                         AS trips,
-          COALESCE(SUM(CASE WHEN status='completed' THEN fare END), 0)      AS earned,
-          COALESCE(SUM(CASE WHEN status='completed' AND completed_at >= CURDATE() - INTERVAL 6 DAY THEN fare END), 0) AS earned_week,
+          COALESCE(SUM(CASE WHEN status='completed' THEN fare - COALESCE(commission, 0) END), 0)      AS earned,   -- after Crab's commission
+          COALESCE(SUM(CASE WHEN status='completed' AND completed_at >= CURDATE() - INTERVAL 6 DAY THEN fare - COALESCE(commission, 0) END), 0) AS earned_week,
           SUM(status = 'completed' AND completed_at >= CURDATE() - INTERVAL 6 DAY) AS trips_week,
-          SUM(status = 'cancelled')                                         AS cancelled,
+          SUM(status = 'cancelled' AND COALESCE(cancelled_by, '') <> 'emergency') AS cancelled,   -- an SOS isn't a cancellation
           COUNT(rating)                                                     AS ratings
         FROM rides WHERE driver_id = ?
     ");

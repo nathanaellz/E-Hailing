@@ -96,7 +96,7 @@ function chat_support_candidates(int $passengerId, ?int $aboutRideId = null): ar
         }
     }
 
-    $s = $pdo->prepare("$rideSql AND r.status = 'cancelled' AND r.cancelled_by IN ('driver','admin','system') AND r.cancelled_at >= NOW() - INTERVAL 14 DAY ORDER BY r.cancelled_at DESC LIMIT 1");
+    $s = $pdo->prepare("$rideSql AND r.status = 'cancelled' AND r.cancelled_by IN ('driver','admin','system','emergency') AND r.cancelled_at >= NOW() - INTERVAL 14 DAY ORDER BY r.cancelled_at DESC LIMIT 1");
     $s->execute([$passengerId]);
     if ($r = $s->fetch()) {
         $add('cancelled', 5, 'Why was my trip cancelled?', 'My trip ' . $trip($r) . ' was cancelled. Can you tell me what happened?', (int)$r['id']);
@@ -230,7 +230,7 @@ function chat_bot_answer(string $key, int $passengerId, ?int $rideId, ?int $topu
 
         case 'cancelled':
             if (!$ride || $ride['status'] !== 'cancelled') return ['I can\'t see a cancelled trip recently. Tell me the trip number and an agent will look into it.', 'ask'];
-            $by = ['driver' => 'by the driver', 'admin' => 'by Crab Support', 'system' => 'automatically, because no driver accepted it within ' . REQUEST_TIMEOUT_MINUTES . ' minutes', 'passenger' => 'by you'][$ride['cancelled_by']] ?? '';
+            $by = ['driver' => 'by the driver', 'admin' => 'by Crab Support', 'system' => 'automatically, because no driver accepted it within ' . REQUEST_TIMEOUT_MINUTES . ' minutes', 'passenger' => 'by you', 'emergency' => 'because the emergency (SOS) button was pressed'][$ride['cancelled_by']] ?? '';
             return ['Trip #' . $ride['id'] . ' (' . $ride['pickup_address'] . ' → ' . $ride['dropoff_address'] . ') was cancelled on ' . $when($ride['cancelled_at']) . ', ' . $by . '.'
                 . ' You weren\'t charged for it' . ($ride['paid_method'] === 'card' ? ' — any hold on your card is released' : '') . '.', 'answer'];
 
@@ -257,7 +257,7 @@ function chat_bot_answer(string $key, int $passengerId, ?int $rideId, ?int $topu
             $codes = function_exists('vouchers_for_passenger') ? vouchers_for_passenger($passengerId) : [];
             $list = implode('; ', array_map(fn($v) => $v['code'] . ' (' . $v['title'] . ')', array_slice($codes, 0, 4)));
             return [($list ? 'Promo codes you can use right now: ' . $list . '.' : 'There are no promo codes available for you right now.')
-                . ' Enter a code in the Promo code box when you book — the discount comes off your fare, and your driver still earns the full amount.', 'answer'];
+                . ' Enter a code in the Promo code box when you book — the discount comes off your fare, and Crab pays it, not your driver.', 'answer'];
 
         case 'wallet':
             $s = $pdo->prepare('SELECT wallet_balance FROM passengers WHERE id = ?');

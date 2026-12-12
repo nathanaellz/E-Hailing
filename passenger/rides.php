@@ -6,7 +6,7 @@ $p = require_passenger();
 /* ---------- Rate a trip (also updates the driver's overall rating) ---------- */
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'rate') {
     verify_csrf();
-    [$ok, $msg] = rate_ride((int)$p['id'], (int)($_POST['ride_id'] ?? 0), (int)($_POST['stars'] ?? 0));
+    [$ok, $msg] = rate_ride((int)$p['id'], (int)($_POST['ride_id'] ?? 0), (int)($_POST['stars'] ?? 0), (string)($_POST['comment'] ?? ''));
     flash($ok ? 'success' : 'error', $msg);
     redirect(($_POST['back'] ?? '') === 'home' ? 'passenger/index.php' : 'passenger/rides.php' . safe_qs($_POST['qs'] ?? ''));
 }
@@ -57,7 +57,7 @@ passenger_header('My rides', 'rides');
                     <strong><?= e(fmt_datetime($r['requested_at'], 'D, d M Y · h:i A')) ?></strong>
                     <small class="muted block">Trip #<?= (int)$r['id'] ?> · <?= e(number_format($r['distance_km'], 1)) ?> km · <?= e(PAYMENT_METHODS[$r['payment_method']] ?? $r['payment_method']) ?></small>
                 </div>
-                <div class="ride-fare"><?= e(money((float)$r['fare'] - (float)$r['discount'])) ?><?php if ((float)$r['discount'] > 0): ?><small class="promo-tag" title="Promo <?= e($r['voucher_code']) ?>: −<?= e(money($r['discount'])) ?>">Promo</small><?php endif; ?><?= badge($r['status']) ?></div>
+                <div class="ride-fare"><?= e(money((float)$r['fare'] - (float)$r['discount'])) ?><?php if ((float)$r['discount'] > 0): ?><small class="promo-tag" title="Promo <?= e($r['voucher_code']) ?>: −<?= e(money($r['discount'])) ?>">Promo</small><?php endif; ?><?= ride_badge($r) ?></div>
             </header>
             <ol class="route-line compact">
                 <li><span class="dot start"></span><div><?= e($r['pickup_address']) ?></div></li>
@@ -72,7 +72,7 @@ passenger_header('My rides', 'rides');
                     <a class="btn btn-sm btn-ghost" href="<?= e(url('passenger/messages.php?support=1&about=' . $r['id'])) ?>">Get help</a>
                     <?php if ($r['status'] === 'completed' && $r['driver_name']): ?>
                         <?php if ($r['rating']): ?>
-                            <small class="muted">You rated</small> <?= stars((int)$r['rating']) ?>
+                            <small class="muted">You rated</small> <?= stars((int)$r['rating']) ?><?php if ($r['rating_comment']): ?><small class="muted your-review">“<?= e($r['rating_comment']) ?>”</small><?php endif; ?>
                         <?php else: ?>
                             <?= rating_form($r, 'rides', $qs) ?>
                         <?php endif; ?>

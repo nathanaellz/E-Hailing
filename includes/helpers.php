@@ -67,6 +67,13 @@ function badge(string $status): string
     return '<span class="badge badge-' . e($status) . '">' . e(ucfirst($status)) . '</span>';
 }
 
+/** A ride's status badge — trips ended with the SOS button get an "Emergency" tag instead of "Cancelled". */
+function ride_badge(array $ride): string
+{
+    if (($ride['cancelled_by'] ?? '') === 'emergency') return '<span class="badge badge-emergency" title="Ended with the emergency (SOS) button — no charge">Emergency</span>';
+    return badge((string)$ride['status']);
+}
+
 /* ---------- Flash messages (one-time notices after a redirect) ---------- */
 
 function flash(string $type, string $message): void

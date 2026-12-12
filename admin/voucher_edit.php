@@ -185,7 +185,7 @@ admin_header($existing ? 'Edit voucher ' . $existing['code'] : 'New voucher', 'v
                 <div class="total"><dt>Passenger pays</dt><dd data-p="pays">—</dd></div>
             </dl>
             <p class="small muted" data-p="note"></p>
-            <p class="small muted">The discount is paid by Crab — drivers still earn the full fare.</p>
+            <p class="small muted">The discount is paid by Crab — the driver's earnings aren't reduced by it.</p>
         </article>
 
         <?php if ($existing): ?>

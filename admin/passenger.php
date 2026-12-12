@@ -89,6 +89,7 @@ admin_header($p['name'], 'passengers');
                 <div><dt>Phone</dt><dd><?= e($p['phone']) ?></dd></div>
                 <div><dt>Email</dt><dd class="wrap"><?= e($p['email']) ?></dd></div>
                 <div><dt>State</dt><dd><?= e(state_label($p['state'])) ?></dd></div>
+                <div><dt>Rating from drivers</dt><dd><?= rating_average($p['rating']) ?> <a class="link small" href="<?= e(url('admin/reviews.php?about=passenger&q=' . rawurlencode($p['email']))) ?>">Reviews</a></dd></div>
                 <div><dt>Date of birth</dt><dd><?= $p['date_of_birth'] ? e(fmt_datetime($p['date_of_birth'], 'd M Y')) . ' <span class="muted">(' . $age . ')</span>' : '—' ?></dd></div>
                 <div><dt>Gender</dt><dd><?= e(GENDERS[$p['gender'] ?? ''] ?? '—') ?></dd></div>
                 <div><dt>Preferred payment</dt><dd><?= e(PAYMENT_METHODS[$p['preferred_payment']] ?? '—') ?><?= $topPay && $topPay !== $p['preferred_payment'] ? '<small class="muted block">Mostly uses ' . e(PAYMENT_METHODS[$topPay]) . '</small>' : '' ?></dd></div>
@@ -109,7 +110,7 @@ admin_header($p['name'], 'passengers');
                             <td><?= $t['driver_name'] ? '<a class="strong-link" href="' . e(url('admin/driver.php?id=' . $t['driver_id'])) . '">' . e($t['driver_name']) . '</a><small class="muted block">' . e($t['plate_no']) . '</small>' : '<span class="muted">Unassigned</span>' ?></td>
                             <td class="num"><?= e(money($t['fare'])) ?></td>
                             <td><?= stars($t['rating'] ? (int)$t['rating'] : null) ?></td>
-                            <td><?= badge($t['status']) ?></td>
+                            <td><?= ride_badge($t) ?></td>
                         </tr>
                     <?php endforeach; ?>
                     <?php if (!$trips): ?><tr><td colspan="6" class="empty">No trips yet.</td></tr><?php endif; ?>

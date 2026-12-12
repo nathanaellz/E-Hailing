@@ -9,6 +9,7 @@ require __DIR__ . '/../includes/driver_auth.php';
 require __DIR__ . '/../includes/driver_layout.php';
 require __DIR__ . '/../includes/booking.php';
 require __DIR__ . '/../includes/trip_road.php';
+require __DIR__ . '/../includes/ratings.php';
 $d = require_driver();
 booking_expire_stale();
 
@@ -23,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         case 'start':    $result = driver_start_trip($d, $rideId); break;
         case 'complete': $result = driver_complete_trip($d, $rideId); break;
         case 'release':  $result = driver_release_trip($d, $rideId); break;
+        case 'rate_passenger': $result = driver_rate_passenger((int)$d['id'], $rideId, (int)($_POST['stars'] ?? 0), (string)($_POST['comment'] ?? '')); break;
         case 'online':
             if ($d['status'] === 'approved') {
                 $days = license_days_left($d['license_expiry']);
@@ -42,17 +44,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $trip = driver_active_trip((int)$d['id']);
+$sosRide = !$trip ? emergency_recent_ride('driver', (int)$d['id']) : null;   // ended with the SOS button
 $block = driver_block_reason($d);
 $requests = (!$trip && !$block) ? driver_open_requests($d) : [];
+$toRate = !$trip ? driver_unrated_trips((int)$d['id']) : [];   // passengers waiting for the driver's rating
 
 // Today's numbers for the side panel
-$s = db()->prepare("SELECT COUNT(*) AS trips, COALESCE(SUM(fare), 0) AS earned, COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN fare - discount END), 0) AS cash
+$s = db()->prepare("SELECT COUNT(*) AS trips, COALESCE(SUM(fare - COALESCE(commission, 0)), 0) AS earned, COALESCE(SUM(CASE WHEN payment_method = 'cash' THEN fare - discount END), 0) AS cash
                     FROM rides WHERE driver_id = ? AND status = 'completed' AND completed_at >= CURDATE()");
 $s->execute([$d['id']]);
 $today = $s->fetch();
 
 driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
 ?>
+
+<?php if ($sosRide): ?>
+    <?= emergency_ended_card($sosRide, 'driver') ?>
+    <?= trip_road($sosRide, 'driver') ?>
+    <script src="<?= e(asset('assets/js/trip-road.js')) ?>" defer></script>
+    <script src="<?= e(asset('assets/js/emergency.js')) ?>" defer></script>
+<?php endif; ?>
 
 <?php if ($trip): ?>
     <?php $pickupPhase = $trip['status'] === 'accepted';
@@ -72,7 +83,7 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
 
             <div class="driver-panel">
                 <div class="person"><?= avatar($trip['passenger_name'], $trip['passenger_photo'], 'lg') ?>
-                    <div><strong><?= e($trip['passenger_name']) ?></strong><small class="muted block"><?= e($trip['passenger_phone']) ?></small></div></div>
+                    <div><strong><?= e($trip['passenger_name']) ?></strong> <?= rating_average($trip['passenger_avg_rating']) ?><small class="muted block"><?= e($trip['passenger_phone']) ?></small></div></div>
                 <div class="driver-panel-actions">
                     <a class="btn btn-outline btn-sm" href="<?= e(url('driver/messages.php?ride=' . $trip['id'])) ?>"><?= icon('chat', 15) ?> Message</a>
                 </div>
@@ -111,6 +122,19 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
     </section>
 
 <?php else: ?>
+    <?php if ($toRate): ?>
+        <article class="card rate-passengers">
+            <header class="card-head"><div><h2>Rate your passengers</h2><p class="muted">Your ratings help keep Crab safe and friendly. You can rate a trip for <?= DRIVER_RATE_DAYS ?> days.</p></div></header>
+            <ul class="rate-list">
+                <?php foreach ($toRate as $tr): ?>
+                    <li>
+                        <div class="person"><?= avatar($tr['passenger_name'], $tr['passenger_photo']) ?><div><strong><?= e($tr['passenger_name']) ?></strong><small class="muted block">Trip #<?= (int)$tr['id'] ?> · <?= e($tr['dropoff_address']) ?> · <?= e(time_ago($tr['completed_at'])) ?></small></div></div>
+                        <?= review_form((int)$tr['id'], 'driver/trips.php', 'rate_passenger', 'Rate ' . $tr['passenger_name'] . ' on trip #' . $tr['id']) ?>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </article>
+    <?php endif; ?>
     <section class="grid-main"<?= !$block ? ' data-auto-refresh="10"' : '' ?>>
         <article class="card">
             <header class="card-head">
@@ -136,12 +160,13 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
                         <li>
                             <div class="request-main">
                                 <div class="request-top"><strong class="fare-mid"><?= e(money($r['fare'])) ?></strong>
+                                    <span class="you-earn">you earn <?= e(money((float)$r['fare'] - commission_for((float)$r['fare'], commission_rate()))) ?></span>
                                     <span class="muted small"><?= e(number_format((float)$r['distance_km'], 1)) ?> km · <?= e(PAYMENT_LABELS[$r['payment_method']]) ?> · <?= e(time_ago($r['requested_at'])) ?></span></div>
                                 <ol class="route-line compact">
                                     <li><span class="dot start"></span><div><?= e($r['pickup_address']) ?><?php if ($r['pickup_note']): ?> <small class="muted">· “<?= e($r['pickup_note']) ?>”</small><?php endif; ?></div></li>
                                     <li><span class="dot end"></span><div><?= e($r['dropoff_address']) ?></div></li>
                                 </ol>
-                                <small class="muted"><?= avatar($r['passenger_name'], $r['passenger_photo'], 'sm') ?> <?= e($r['passenger_name']) ?></small>
+                                <small class="muted"><?= avatar($r['passenger_name'], $r['passenger_photo'], 'sm') ?> <?= e($r['passenger_name']) ?> · <?= rating_average($r['passenger_avg_rating']) ?></small>
                             </div>
                             <form method="post">
                                 <?= csrf_field() ?><input type="hidden" name="ride_id" value="<?= (int)$r['id'] ?>">

@@ -11,6 +11,10 @@
  *  - The first press on a trip leg creates a ride_emergencies row with a fake arrival time
  *    (EMERGENCY_HELP_MIN..MAX seconds away). Help is sent to where the trip road shows the car:
  *    the pick-up point before the trip starts, the destination once it has started.
+ *  - Pressing it ENDS THE TRIP straight away (rides.cancelled_by = 'emergency', shown with an
+ *    "Emergency" tag) and cancels the payment, so the passenger isn't charged.
+ *  - The ended trip stays on both people's pages for EMERGENCY_SHOW_MINUTES so the help tracker
+ *    (on the way / arrived) can still be followed — see emergency_recent_ride().
  *  - If the other person presses it too, their time is recorded and the SAME help is used.
  *  - Both pages poll passenger/emergency.php or driver/emergency.php (JSON) every few seconds,
  *    so each side sees when the other one called and whether help is on the way or has arrived.
@@ -20,6 +24,9 @@
 const EMERGENCY_NUMBER = '911';
 const EMERGENCY_HELP_MIN_SECONDS = 30;   // fake arrival time is picked between these two
 const EMERGENCY_HELP_MAX_SECONDS = 60;   // (short, so the arrival can be seen in a demo)
+const EMERGENCY_SHOW_MINUTES = 30;       // an ended emergency trip stays on the trip pages this long
+
+require_once __DIR__ . '/payments.php';   // payment_cancel(): no charge for a trip ended by an emergency
 
 /** A trip the emergency button can be used on: has a driver and is accepted or ongoing. */
 function emergency_ride_is_live(?array $ride): bool
@@ -60,7 +67,45 @@ function emergency_call(array $ride, string $role): array
         ON DUPLICATE KEY UPDATE $col = COALESCE($col, NOW())")
         ->execute([$ride['id'], $ride['driver_id'], $ride['status'], emergency_location($ride),
                    random_int(EMERGENCY_HELP_MIN_SECONDS, EMERGENCY_HELP_MAX_SECONDS)]);
+    emergency_end_trip((int)$ride['id']);
     return emergency_for_ride($ride);
+}
+
+/** End a live trip because of an emergency: no charge, tagged "Emergency". Does nothing if it already ended. */
+function emergency_end_trip(int $rideId): bool
+{
+    $s = db()->prepare("UPDATE rides SET status = 'cancelled', cancelled_at = NOW(), cancelled_by = 'emergency'
+                        WHERE id = ? AND status IN ('accepted','ongoing')");
+    $s->execute([$rideId]);
+    if (!$s->rowCount()) return false;
+    payment_cancel($rideId);   // card / wallet are only charged at the end of a trip, so nothing was taken
+    return true;
+}
+
+/**
+ * The trip this passenger / driver ended with the SOS button in the last EMERGENCY_SHOW_MINUTES (or null),
+ * with 'status' set back to the leg it was on (accepted / ongoing) so the trip road and help tracker can
+ * still be drawn, and 'emergency_ended' => true.
+ */
+function emergency_recent_ride(string $viewer, int $userId): ?array
+{
+    $col = $viewer === 'driver' ? 'r.driver_id' : 'r.passenger_id';
+    $s = db()->prepare("
+        SELECT r.*, d.name AS driver_name, d.profile_photo AS driver_photo, d.phone AS driver_phone, d.vehicle_model, d.vehicle_color,
+               d.plate_no, d.rating AS driver_rating, d.vehicle_type, p.name AS passenger_name, e.trip_status AS sos_trip_status
+        FROM rides r
+        JOIN ride_emergencies e ON e.ride_id = r.id AND e.driver_id = r.driver_id
+        JOIN passengers p ON p.id = r.passenger_id
+        LEFT JOIN drivers d ON d.id = r.driver_id
+        WHERE $col = ? AND r.cancelled_by = 'emergency' AND r.cancelled_at >= NOW() - INTERVAL " . EMERGENCY_SHOW_MINUTES . " MINUTE
+        ORDER BY r.cancelled_at DESC, e.id DESC LIMIT 1");
+    $s->execute([$userId]);
+    $r = $s->fetch();
+    if (!$r) return null;
+    $r['ended_status'] = $r['status'];
+    $r['status'] = $r['sos_trip_status'];
+    $r['emergency_ended'] = true;
+    return $r;
 }
 
 /** What the page needs to show, from the point of view of $viewer ('passenger' or 'driver'). */
@@ -80,6 +125,19 @@ function emergency_view(?array $e, string $viewer): ?array
     ];
 }
 
+/** "Trip ended — emergency" notice shown above the trip road after the SOS button ended a trip. */
+function emergency_ended_card(array $ride, string $viewer): string
+{
+    $who = $viewer === 'driver' ? 'The passenger isn\'t charged and this trip doesn\'t count towards your cancellations.'
+                                 : 'You won\'t be charged for this trip.';
+    return '<article class="card sos-ended-card" role="status">'
+        . '<span class="sos-ended-icon">' . icon('siren', 24) . '</span>'
+        . '<div><h2>Trip #' . (int)$ride['id'] . ' ended because of an emergency <span class="badge badge-emergency">Emergency</span></h2>'
+        . '<p class="muted">' . e($ride['pickup_address']) . ' → ' . e($ride['dropoff_address']) . '. ' . $who
+        . ' Follow the help below.' . ($viewer === 'passenger' ? ' Need anything else? Contact <a class="link" href="' . e(url('passenger/messages.php?support=1&about=' . (int)$ride['id'])) . '">Crab Support</a>.' : '') . '</p></div>'
+        . '</article>';
+}
+
 /* ---------------------------------------------------------------------------
  * Markup — placed inside the trip road card by trip_road() (includes/trip_road.php)
  * ------------------------------------------------------------------------- */
@@ -87,7 +145,7 @@ function emergency_view(?array $e, string $viewer): ?array
 /** data-* attributes for the trip road card: where to call, who is viewing, and the current state. */
 function emergency_attrs(array $ride, string $viewer, ?array $view): string
 {
-    return ' data-sos-url="' . e(url($viewer . '/emergency.php')) . '"'
+    return ' data-sos-url="' . e(url($viewer . '/emergency.php')) . '"' . (!empty($ride['emergency_ended']) ? ' data-sos-ended' : '')
          . ' data-sos-csrf="' . e(csrf_token()) . '"'
          . ' data-sos-ride="' . (int)$ride['id'] . '"'
          . ' data-sos-viewer="' . e($viewer) . '"'
@@ -188,5 +246,7 @@ function emergency_endpoint(string $viewer, ?array $ride, bool $signedIn): void
     } else {
         $e = $ride ? emergency_for_ride($ride) : null;
     }
-    $reply(200, ['ride' => $ride ? (int)$ride['id'] : null, 'status' => $ride['status'] ?? null, 'emergency' => emergency_view($e, $viewer)]);
+    $ended = $e && (!empty($ride['emergency_ended']) || $_SERVER['REQUEST_METHOD'] === 'POST');   // pressing the button ends the trip
+    $reply(200, ['ride' => $ride ? (int)$ride['id'] : null, 'status' => $ride['status'] ?? null, 'ended' => $ended,
+                 'emergency' => emergency_view($e, $viewer)]);
 }
