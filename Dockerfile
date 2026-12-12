@@ -12,6 +12,7 @@ COPY . /var/www/html/
 COPY docker/railway-config.php /var/www/html/config/config.php
 COPY docker/entrypoint.sh /usr/local/bin/crab-entrypoint
 COPY docker/init-db.php /usr/local/bin/crab-init-db.php
+COPY docker/php.ini /usr/local/etc/php/conf.d/crab.ini
 
 RUN rm -rf docker Dockerfile .dockerignore \
  && mkdir -p uploads \
