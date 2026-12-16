@@ -12,7 +12,7 @@ This document explains how to install, configure and run the Crab E-Hailing Syst
 | Item | Details |
 |---|---|
 | Project | Crab E-Hailing System v1.0 |
-| Developers | [Student name / ID], [Student name / ID], [Student name / ID] |
+| Developers | Thien Jien Hien, Nathanael Lin Zi Qian, Isaac Lin Yuk Yong, Chua Kian Tet |
 | GitHub repository | https://github.com/thienjh12345/E-Hailing |
 | Live website | Not provided. The system runs on localhost. |
 
