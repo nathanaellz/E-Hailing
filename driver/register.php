@@ -6,6 +6,7 @@
 require __DIR__ . '/../includes/driver_auth.php';
 require __DIR__ . '/../includes/ui.php';
 require __DIR__ . '/../includes/driver_documents.php';
+require __DIR__ . '/../includes/recovery_code.php';
 
 if (current_driver()) {
     redirect('driver/index.php');
@@ -34,10 +35,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . implode(', ', array_fill(0, count($cols), '?')) . ', ?, \'pending\')';
         try {
             db()->prepare($sql)->execute([...array_values($clean), password_hash($_POST['password'], PASSWORD_DEFAULT)]);
-            registration_docs_save((int)db()->lastInsertId(), $heldDocs);
+            $newId = (int)db()->lastInsertId();
+            registration_docs_save($newId, $heldDocs);
             login_driver($clean['email'], $_POST['password']);
-            flash('success', 'Welcome to Crab, ' . $clean['name'] . '! Your application has been sent for review.');
-            redirect('driver/index.php');
+            recovery_code_show('driver', $newId, 'driver/index.php', 'Welcome to Crab, ' . $clean['name'] . '! Your application has been sent for review.');
         } catch (PDOException $e) {
             // Two people registering the same email/plate at the same moment.
             if ($e->getCode() === '23000') $errors['email'] = 'This email or plate number was just registered. Please check and try again.';
@@ -146,7 +147,7 @@ $heldDocs = $_SESSION['reg_docs'] ?? [];
 
             <label class="check<?= isset($errors['agree']) ? ' has-error' : '' ?>">
                 <input type="checkbox" name="agree" value="1"<?= !empty($_POST['agree']) ? ' checked' : '' ?>>
-                <span>I confirm these details are true and agree to Crab's driver terms.</span>
+                <span>I confirm these details are true and agree to Crab's <a class="link" href="<?= e(url('terms.php#drivers')) ?>" target="_blank" rel="noopener">driver terms</a> and <a class="link" href="<?= e(url('terms.php#privacy')) ?>" target="_blank" rel="noopener">privacy policy</a>.</span>
             </label>
             <?php if (isset($errors['agree'])): ?><small class="field-error"><?= e($errors['agree']) ?></small><?php endif; ?>
 

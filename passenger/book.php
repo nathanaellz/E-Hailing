@@ -67,9 +67,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('passenger/book.php');
         }
         $v = array_merge($v, array_intersect_key($_POST, $v));
+    } elseif ($action === 'sos_dismiss') {   // "OK" on the "Trip ended because of an emergency" card
+        emergency_dismiss('passenger', $pid, (int)($_POST['ride_id'] ?? 0));
+        redirect('passenger/book.php');
     } elseif ($action === 'cancel') {
-        $ok = booking_cancel_by_passenger($pid, (int)($_POST['ride_id'] ?? 0));
-        flash($ok ? 'success' : 'error', $ok ? 'Trip cancelled. You have not been charged.' : 'This trip can\'t be cancelled any more — it has already started.');
+        $reason = $_POST['cancel_reason'] ?? '';
+        $note = $_POST['cancel_note'] ?? '';
+        [$ok, $msg] = booking_cancel_by_passenger($pid, (int)($_POST['ride_id'] ?? 0), is_string($reason) ? $reason : '', is_string($note) ? $note : '');
+        flash($ok ? 'success' : 'error', $msg);
         redirect('passenger/book.php');
     }
 }
@@ -127,7 +132,7 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
     $sub = [
         'requested' => 'We\'re sending your request to nearby ' . FARES[$live['service_type']]['label'] . ' drivers. If nobody accepts within ' . REQUEST_TIMEOUT_MINUTES . ' minutes it\'s cancelled automatically — you won\'t be charged.',
         'accepted'  => 'Meet your driver at ' . $live['pickup_address'] . '. Check the plate number before you get in.',
-        'ongoing'   => 'Heading to ' . $live['dropoff_address'] . ' — about ' . trip_minutes((float)$live['distance_km']) . ' min.',
+        'ongoing'   => 'Heading to ' . $live['dropoff_address'] . ' — about ' . trip_time((float)$live['distance_km']) . '.',
     ][$live['status']];
     ?>
     <?php if ($live['driver_id']): ?><?= trip_road($live, 'passenger') ?><?php endif; ?>
@@ -160,11 +165,23 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
             </ol>
 
             <?php if (in_array($live['status'], ['requested', 'accepted'], true)): ?>
-                <form method="post" class="card-actions">
-                    <?= csrf_field() ?>
-                    <input type="hidden" name="ride_id" value="<?= (int)$live['id'] ?>">
-                    <button class="btn btn-ghost" name="action" value="cancel" data-confirm="Cancel this trip? You won't be charged.">Cancel trip</button>
-                </form>
+                <details class="cancel-box">
+                    <summary class="btn btn-ghost">Cancel trip</summary>
+                    <form method="post" class="cancel-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="ride_id" value="<?= (int)$live['id'] ?>">
+                        <fieldset>
+                            <legend>Why are you cancelling?</legend>
+                            <?php foreach (cancel_reasons_for((bool)$live['driver_id']) as $key => $label): ?>
+                                <label class="check"><input type="radio" name="cancel_reason" value="<?= e($key) ?>" required><span><?= e($label) ?></span></label>
+                            <?php endforeach; ?>
+                        </fieldset>
+                        <label class="field"><span>Details <em class="optional">optional</em></span>
+                            <input type="text" name="cancel_note" maxlength="<?= CANCEL_NOTE_MAX ?>" placeholder="Anything we should know?"></label>
+                        <button class="btn btn-primary" name="action" value="cancel">Cancel my trip</button>
+                        <p class="small muted">You won't be charged.</p>
+                    </form>
+                </details>
             <?php endif; ?>
         </article>
 
@@ -172,7 +189,7 @@ passenger_header($live ? 'Your trip' : 'Book a ride', 'book');
             <header class="card-head"><div><h2>Trip details</h2><p class="muted">Booked <?= e(time_ago($live['requested_at'])) ?> · Trip #<?= (int)$live['id'] ?></p></div></header>
             <dl class="facts one-col">
                 <div><dt>Ride type</dt><dd><?= e(FARES[$live['service_type']]['label']) ?></dd></div>
-                <div><dt>Distance</dt><dd><?= e(number_format((float)$live['distance_km'], 1)) ?> km · about <?= trip_minutes((float)$live['distance_km']) ?> min</dd></div>
+                <div><dt>Distance</dt><dd><?= e(number_format((float)$live['distance_km'], 1)) ?> km · about <?= e(trip_time((float)$live['distance_km'])) ?></dd></div>
                 <?php $livePay = round((float)$live['fare'] - (float)$live['discount'], 2); ?>
                 <?php if ((float)$live['discount'] > 0): ?>
                     <div><dt>Fare</dt><dd><s class="muted"><?= e(money($live['fare'])) ?></s></dd></div>

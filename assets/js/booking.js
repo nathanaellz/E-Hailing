@@ -31,6 +31,14 @@
             var d = Math.sqrt(Math.pow((a.lat - b.lat) * 111, 2) + Math.pow((a.lng - b.lng) * 111, 2)) * 1.3;
             return Math.max(1.5, Math.round(d * 100) / 100);
         }
+        // Same estimate as trip_minutes() / trip_time() in includes/locations.php
+        function tripMinutes(km) {
+            return Math.round(5 + Math.min(km, 10) * 2.5 + Math.max(0, Math.min(km, 30) - 10) * 1.2 + Math.max(0, km - 30) * 0.65);
+        }
+        function tripTime(km) {
+            var m = tripMinutes(km);
+            return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+        }
         function fare(type, km) {
             var f = fares[type], dist = Math.round(km * f.per_km * 100) / 100;
             return { base: f.base, distance: dist, total: Math.round((f.base + dist) * 100) / 100 };
@@ -91,10 +99,10 @@
                 if (d > 0) el.innerHTML = '<s>' + money(total) + '</s> ' + money(total - d);   // money() is digits only
                 else el.textContent = money(total);
             });
-            var type = selectedType(), f = fare(type, km), mins = Math.round(km * 2.5 + 5);
-            meta.textContent = km.toFixed(1) + ' km · about ' + mins + ' min';
+            var type = selectedType(), f = fare(type, km), time = 'about ' + tripTime(km);
+            meta.textContent = km.toFixed(1) + ' km · ' + time;
             setSum('distance', km.toFixed(1) + ' km');
-            setSum('time', 'about ' + mins + ' min');
+            setSum('time', time);
             setSum('base', money(f.base));
             setSum('per_km', money(f.distance) + ' (' + money(fares[type].per_km) + '/km)');
             var pay = f.total;

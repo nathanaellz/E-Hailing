@@ -1,6 +1,8 @@
 <?php
 require __DIR__ . '/../includes/admin_auth.php';
 require __DIR__ . '/../includes/admin_layout.php';
+require __DIR__ . '/../includes/charts.php';
+require_once __DIR__ . '/../includes/booking.php';   // cancellation reasons
 require_admin();
 
 $pdo = db();
@@ -50,6 +52,17 @@ $stmt = $pdo->prepare("
 $stmt->execute($params);
 $rides = $stmt->fetchAll();
 
+/* "Why passengers cancel" — on the Cancelled tab, for the same filters as the list */
+$cancelWhy = [];
+if ($status === 'cancelled') {
+    $s = $pdo->prepare("SELECT r.cancel_reason, COUNT(*) AS n $base AND r.cancelled_by = 'passenger' AND r.cancel_reason IS NOT NULL GROUP BY r.cancel_reason ORDER BY n DESC");
+    $s->execute($params);
+    foreach ($s->fetchAll() as $row) {
+        $cancelWhy[] = ['label' => CANCEL_REASONS[$row['cancel_reason']] ?? $row['cancel_reason'], 'value' => (int)$row['n'],
+                        'note' => $row['n'] . ((int)$row['n'] === 1 ? ' trip' : ' trips')];
+    }
+}
+
 $passengerName = null;
 if ($passengerId > 0) {
     $s = $pdo->prepare('SELECT name FROM passengers WHERE id = ?');
@@ -86,9 +99,16 @@ admin_header('Rides', 'rides');
     <div class="filter-note">
         Showing <strong><?= (int)$summary['n'] ?></strong> rides
         <?= $passengerName ? 'for <strong>' . e($passengerName) . '</strong>' : '' ?>
-        · <?= e(money($summary['revenue'])) ?> completed revenue
+        · <?= e(money($summary['revenue'])) ?> in completed fares
         <a class="link" href="<?= e(url('admin/rides.php')) ?>">Clear filters</a>
     </div>
+<?php endif; ?>
+
+<?php if ($cancelWhy): ?>
+    <article class="card">
+        <header class="card-head"><div><h2>Why passengers cancel</h2><p class="muted">Reasons given for the trips in this list</p></div></header>
+        <?= share_bars($cancelWhy) ?>
+    </article>
 <?php endif; ?>
 
 <article class="card flush">
@@ -108,7 +128,7 @@ admin_header('Rides', 'rides');
                     <td class="num"><?= e(number_format($r['distance_km'], 1)) ?> km</td>
                     <td class="num"><?= e(money($r['fare'])) ?></td>
                     <td><?= e($payLabels[$r['payment_method']] ?? $r['payment_method']) ?></td>
-                    <td><?= ride_badge($r) ?></td>
+                    <td><?= ride_badge($r) ?><?php if ($why = CANCEL_REASONS[$r['cancel_reason'] ?? ''] ?? ''): ?><small class="muted block cancel-why"><?= e($why) ?></small><?php endif; ?></td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$rides): ?>

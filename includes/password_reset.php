@@ -1,18 +1,22 @@
 <?php
 /**
- * Forgot password — reset with a code sent by (simulated) SMS. Used by forgot-password.php.
+ * Forgot password. Used by forgot-password.php. There are two ways in:
  *
+ * A. Email + recovery code (includes/recovery_code.php). Right code → choose a new password.
+ * B. "Send SMS", for people who lost their recovery code:
  *  1. The person enters the email AND mobile number on their account (passengers and drivers;
  *     admins have no phone number on file, so another admin resets theirs).
  *  2. A 6-digit code is "sent by SMS" — for this school project it appears on screen as a phone
  *     notification, like the bank OTP on the wallet top-up page. Only a hash of it is kept, in the
  *     session, for RESET_CODE_MINUTES, with RESET_MAX_TRIES attempts.
  *  3. With the right code they choose a new password (same rules as registration).
+ * Either way the account then gets a new recovery code, and the old one stops working.
  * The answer to step 1 is the same whether or not the details match, so the page can't be used to
  * find out which emails are registered.
  */
 
 require_once __DIR__ . '/validation.php';
+require_once __DIR__ . '/recovery_code.php';
 
 const RESET_CODE_MINUTES = 10;     // the code works for this long
 const RESET_MAX_TRIES = 5;         // wrong codes before starting again
@@ -55,10 +59,11 @@ function reset_send_code(array $account): string
     return $code;
 }
 
-/** Change the password of the account that was verified. */
-function reset_set_password(string $role, int $id, string $password): void
+/** Change the password of the account that was verified. Returns its new recovery code. */
+function reset_set_password(string $role, int $id, string $password): string
 {
     $table = RESET_ROLES[$role]['table'];   // whitelisted
     db()->prepare("UPDATE $table SET password_hash = ?, updated_at = NOW() WHERE id = ?")
         ->execute([password_hash($password, PASSWORD_DEFAULT), $id]);
+    return recovery_code_issue($role, $id);
 }

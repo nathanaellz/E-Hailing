@@ -39,7 +39,7 @@
                 var key = tab.getAttribute('data-show');
                 tabs.forEach(function (t) { t.setAttribute('aria-selected', t === tab ? 'true' : 'false'); });
                 card.querySelectorAll('[data-chart]').forEach(function (c) { c.hidden = c.getAttribute('data-chart') !== key; });
-                if (title) title.textContent = key === 'revenue' ? 'Revenue per day' : 'Rides per day';
+                if (title) title.textContent = key === 'revenue' ? 'Fares per day' : 'Rides per day';
                 if (sub) sub.textContent = sub.getAttribute('data-' + key);
             });
         });
@@ -142,4 +142,21 @@
         }
     });
     updateLabels();
+})();
+
+/* Copy buttons: <button data-copy="text"> (recovery code) */
+(function () {
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest ? e.target.closest('[data-copy]') : null;
+        if (!btn) return;
+        var done = function (ok) {
+            btn.textContent = ok ? 'Copied' : 'Select it and copy';
+            setTimeout(function () { btn.textContent = 'Copy'; }, 2500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(btn.getAttribute('data-copy')).then(function () { done(true); }, function () { done(false); });
+        } else {
+            done(false);   // old browser, or the site isn't on https
+        }
+    });
 })();

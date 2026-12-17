@@ -3,6 +3,7 @@
  * Driver → Ride requests & current trip.
  *  - Online + no trip: open requests in your state (KL, Selangor & Putrajaya: the whole Klang Valley)
  *    for your vehicle type (refreshes itself). The state is the one on your profile.
+ *    Each request can be accepted or rejected (rejected ones are hidden for this driver only).
  *  - On a trip: start / complete (settles payment) / hand back before pick-up.
  */
 require __DIR__ . '/../includes/driver_auth.php';
@@ -21,6 +22,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     switch ($action) {
         case 'accept':   $result = driver_accept($d, $rideId); break;
+        case 'reject':   $result = driver_reject($d, $rideId); break;
+        case 'sos_dismiss': emergency_dismiss('driver', (int)$d['id'], $rideId); break;   // "OK" on the ended emergency trip
         case 'start':    $result = driver_start_trip($d, $rideId); break;
         case 'complete': $result = driver_complete_trip($d, $rideId); break;
         case 'release':  $result = driver_release_trip($d, $rideId); break;
@@ -116,7 +119,7 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
             <dl class="facts one-col">
                 <div><dt>Payment</dt><dd><?= e(PAYMENT_LABELS[$trip['payment_method']]) ?>
                     <small class="muted block"><?= $trip['payment_method'] === 'cash' ? 'Collect ' . e(money($collect)) . ' cash from the passenger at the end.' : 'Charged automatically when you complete the trip — no cash needed.' ?></small></dd></div>
-                <div><dt>Distance</dt><dd><?= e(number_format((float)$trip['distance_km'], 1)) ?> km · about <?= trip_minutes((float)$trip['distance_km']) ?> min</dd></div>
+                <div><dt>Distance</dt><dd><?= e(number_format((float)$trip['distance_km'], 1)) ?> km · about <?= e(trip_time((float)$trip['distance_km'])) ?></dd></div>
             </dl>
         </article>
     </section>
@@ -168,9 +171,10 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
                                 </ol>
                                 <small class="muted"><?= avatar($r['passenger_name'], $r['passenger_photo'], 'sm') ?> <?= e($r['passenger_name']) ?> · <?= rating_average($r['passenger_avg_rating']) ?></small>
                             </div>
-                            <form method="post">
+                            <form method="post" class="request-actions">
                                 <?= csrf_field() ?><input type="hidden" name="ride_id" value="<?= (int)$r['id'] ?>">
-                                <button class="btn btn-primary" name="action" value="accept">Accept</button>
+                                <button class="btn btn-primary" name="action" value="accept"><?= icon('check', 16) ?> Accept</button>
+                                <button class="btn btn-ghost btn-reject" name="action" value="reject" data-confirm="Reject this request? It will be hidden for you, and other drivers can still take it."><?= icon('x', 16) ?> Reject</button>
                             </form>
                         </li>
                     <?php endforeach; ?>

@@ -12,6 +12,7 @@ USE crab_db;
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS app_settings;
 DROP TABLE IF EXISTS wallet_topups;
+DROP TABLE IF EXISTS ride_rejections;
 DROP TABLE IF EXISTS ride_emergencies;
 DROP TABLE IF EXISTS wallet_transactions;
 DROP TABLE IF EXISTS payments;
@@ -46,9 +47,12 @@ CREATE TABLE admins (
 CREATE TABLE passengers (
   id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name              VARCHAR(100)  NOT NULL,
+  ic_no             VARCHAR(14)   NULL,          -- MyKad number, 900101-12-5678 (required at sign-up; older accounts may not have one)
   email             VARCHAR(150)  NOT NULL UNIQUE,
   phone             VARCHAR(20)   NOT NULL,
   password_hash     VARCHAR(255)  NOT NULL,
+  recovery_code_hash VARCHAR(255)  NULL,          -- hash of the code that resets a forgotten password (includes/recovery_code.php)
+  recovery_code_at   DATETIME      NULL,
   profile_photo     VARCHAR(255)  NULL,          -- path relative to project root, e.g. uploads/passengers/ab12.jpg
   date_of_birth     DATE          NULL,
   gender            ENUM('male','female') NULL,
@@ -64,6 +68,7 @@ CREATE TABLE passengers (
   last_login_at     DATETIME      NULL,
   created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at        DATETIME      NULL ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_passengers_ic (ic_no),
   INDEX idx_passengers_status (status),
   INDEX idx_passengers_state (state)
 ) ENGINE=InnoDB;
@@ -93,6 +98,8 @@ CREATE TABLE drivers (
   email           VARCHAR(150)  NOT NULL UNIQUE,
   phone           VARCHAR(20)   NOT NULL,
   password_hash   VARCHAR(255)  NOT NULL,
+  recovery_code_hash VARCHAR(255)  NULL,          -- hash of the code that resets a forgotten password (includes/recovery_code.php)
+  recovery_code_at   DATETIME      NULL,
   profile_photo   VARCHAR(255)  NULL,          -- path relative to project root, e.g. uploads/drivers/ab12.jpg
   ic_no           VARCHAR(14)   NULL,          -- MyKad number, 900101-12-5678
   date_of_birth   DATE          NULL,          -- must match the IC number's first 6 digits (YYMMDD)
@@ -190,6 +197,8 @@ CREATE TABLE rides (
   completed_at     DATETIME      NULL,
   cancelled_at     DATETIME      NULL,
   cancelled_by     ENUM('passenger','driver','admin','system','emergency') NULL,   -- emergency = ended with the SOS button (no charge)
+  cancel_reason    VARCHAR(30)   NULL,            -- why the passenger cancelled (a key of CANCEL_REASONS in includes/booking.php)
+  cancel_note      VARCHAR(150)  NULL,            -- … and their own words (optional)
   CONSTRAINT fk_rides_passenger FOREIGN KEY (passenger_id) REFERENCES passengers(id) ON DELETE CASCADE,
   CONSTRAINT fk_rides_driver    FOREIGN KEY (driver_id)    REFERENCES drivers(id)    ON DELETE SET NULL,
   CONSTRAINT fk_rides_voucher   FOREIGN KEY (voucher_id)   REFERENCES vouchers(id)   ON DELETE SET NULL,
@@ -356,11 +365,27 @@ CREATE TABLE ride_emergencies (
   location             VARCHAR(255)  NOT NULL,          -- where help is sent
   passenger_called_at  DATETIME      NULL,
   driver_called_at     DATETIME      NULL,
+  passenger_dismissed_at DATETIME    NULL,              -- pressed "OK" on the ended-trip card (stops showing it)
+  driver_dismissed_at  DATETIME      NULL,
   help_arrives_at      DATETIME      NOT NULL,
   created_at           DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_emergency_ride   FOREIGN KEY (ride_id)   REFERENCES rides(id)   ON DELETE CASCADE,
   CONSTRAINT fk_emergency_driver FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE,
   UNIQUE KEY uq_emergency_leg (ride_id, driver_id, trip_status)
+) ENGINE=InnoDB;
+
+-- -------------------------------------------------------------
+-- Ride requests a driver rejected (or handed back). Hidden for that
+-- driver only — other drivers in the area still see the request.
+-- -------------------------------------------------------------
+CREATE TABLE ride_rejections (
+  ride_id      INT UNSIGNED NOT NULL,
+  driver_id    INT UNSIGNED NOT NULL,
+  rejected_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (ride_id, driver_id),
+  KEY idx_rejection_driver (driver_id),
+  CONSTRAINT fk_rejection_ride   FOREIGN KEY (ride_id)   REFERENCES rides(id)   ON DELETE CASCADE,
+  CONSTRAINT fk_rejection_driver FOREIGN KEY (driver_id) REFERENCES drivers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------

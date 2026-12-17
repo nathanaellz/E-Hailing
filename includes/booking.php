@@ -16,6 +16,33 @@ require_once __DIR__ . '/commission.php';
 
 const REQUEST_TIMEOUT_MINUTES = 10;   // unaccepted requests are cancelled after this
 const PICKUP_NOTE_MAX = 120;
+const CANCEL_NOTE_MAX = 150;
+
+/** Why a passenger cancels (rides.cancel_reason => label). The ones in CANCEL_REASONS_DRIVER need a driver on the trip. */
+const CANCEL_REASONS = [
+    'changed_plans'  => 'My plans changed',
+    'wait_too_long'  => 'The wait is too long',
+    'wrong_details'  => 'Wrong pick-up, destination or ride type',
+    'driver_not_coming' => 'My driver isn\'t coming to the pick-up point',
+    'driver_asked'   => 'My driver asked me to cancel',
+    'other_transport' => 'I found another way to travel',
+    'other'          => 'Something else',
+];
+const CANCEL_REASONS_DRIVER = ['driver_not_coming', 'driver_asked'];
+
+/** The reasons to offer for a trip. */
+function cancel_reasons_for(bool $hasDriver): array
+{
+    return $hasDriver ? CANCEL_REASONS : array_diff_key(CANCEL_REASONS, array_flip(CANCEL_REASONS_DRIVER));
+}
+
+/** "My plans changed — exam moved" for a cancelled ride, or '' if no reason was given. */
+function cancel_reason_text(array $ride): string
+{
+    $label = CANCEL_REASONS[$ride['cancel_reason'] ?? ''] ?? '';
+    if ($label === '') return '';
+    return $label . (($ride['cancel_note'] ?? '') !== '' && $ride['cancel_note'] !== null ? ' — “' . $ride['cancel_note'] . '”' : '');
+}
 
 /** Cancel requests nobody accepted in time (nothing is charged). Cheap to call on every page load. */
 function booking_expire_stale(): void
@@ -170,14 +197,19 @@ function trip_route_problem(array $from, array $to): ?string
     return null;
 }
 
-/** Passenger cancels before pick-up (requested or accepted). */
-function booking_cancel_by_passenger(int $passengerId, int $rideId): bool
+/** Passenger cancels before pick-up (requested or accepted), with a reason. Returns [ok, message]. */
+function booking_cancel_by_passenger(int $passengerId, int $rideId, string $reason, string $note = ''): array
 {
-    $s = db()->prepare("UPDATE rides SET status = 'cancelled', cancelled_at = NOW(), cancelled_by = 'passenger'
+    if (!isset(CANCEL_REASONS[$reason])) return [false, 'Choose a reason to cancel your trip.'];
+    $note = trim(preg_replace('/\s+/u', ' ', $note) ?? '');
+    if (mb_strlen($note) > CANCEL_NOTE_MAX) return [false, 'Keep the details under ' . CANCEL_NOTE_MAX . ' characters.'];
+
+    $s = db()->prepare("UPDATE rides SET status = 'cancelled', cancelled_at = NOW(), cancelled_by = 'passenger', cancel_reason = ?, cancel_note = ?
                         WHERE id = ? AND passenger_id = ? AND status IN ('requested','accepted')");
-    $s->execute([$rideId, $passengerId]);
-    if ($s->rowCount()) payment_cancel($rideId);
-    return $s->rowCount() > 0;
+    $s->execute([$reason, $note === '' ? null : $note, $rideId, $passengerId]);
+    if (!$s->rowCount()) return [false, 'This trip can\'t be cancelled any more — it has already started or ended.'];
+    payment_cancel($rideId);
+    return [true, 'Trip cancelled. You have not been charged. Thanks for telling us why.'];
 }
 
 /* ---------------------------------------------------------------------------
@@ -214,9 +246,27 @@ function driver_open_requests(array $d): array
         SELECT r.*, p.name AS passenger_name, p.profile_photo AS passenger_photo, p.rating AS passenger_avg_rating
         FROM rides r JOIN passengers p ON p.id = r.passenger_id
         WHERE r.status = 'requested' AND r.driver_id IS NULL AND r.state IN ($in) AND r.service_type = ?
+          AND NOT EXISTS (SELECT 1 FROM ride_rejections x WHERE x.ride_id = r.id AND x.driver_id = ?)   -- ones this driver rejected
         ORDER BY r.requested_at ASC LIMIT 20");
-    $s->execute([...$states, $d['vehicle_type']]);
+    $s->execute([...$states, $d['vehicle_type'], $d['id']]);
     return $s->fetchAll();
+}
+
+/**
+ * Reject an open request: it's hidden for this driver only — other drivers in the area still see it,
+ * and the passenger keeps waiting for one of them.
+ */
+function driver_reject(array $d, int $rideId): array
+{
+    $states = driver_service_states($d['state']);
+    $in = implode(',', array_fill(0, count($states), '?'));
+    $s = db()->prepare("INSERT IGNORE INTO ride_rejections (ride_id, driver_id)
+                        SELECT id, ? FROM rides
+                        WHERE id = ? AND status = 'requested' AND driver_id IS NULL AND state IN ($in) AND service_type = ?");
+    $s->execute([$d['id'], $rideId, ...$states, $d['vehicle_type']]);
+    return $s->rowCount()
+        ? [true, 'Request rejected. You won\'t see it again — another driver can take it.']
+        : [false, 'This request is no longer open.'];
 }
 
 /** Accept a request. Only one driver can win it (the UPDATE checks it's still unassigned). */
@@ -249,7 +299,10 @@ function driver_release_trip(array $d, int $rideId): array
     $s = db()->prepare("UPDATE rides SET status = 'requested', driver_id = NULL, accepted_at = NULL, requested_at = NOW()
                         WHERE id = ? AND driver_id = ? AND status = 'accepted'");
     $s->execute([$rideId, $d['id']]);
-    return $s->rowCount() ? [true, 'Trip handed back. We\'re finding the passenger another driver.'] : [false, 'This trip can\'t be handed back now.'];
+    if (!$s->rowCount()) return [false, 'This trip can\'t be handed back now.'];
+    // Don't offer it straight back to the driver who just handed it back
+    db()->prepare('INSERT IGNORE INTO ride_rejections (ride_id, driver_id) VALUES (?, ?)')->execute([$rideId, $d['id']]);
+    return [true, 'Trip handed back. We\'re finding the passenger another driver.'];
 }
 
 /** Finish the trip and settle the payment, all in one transaction. */

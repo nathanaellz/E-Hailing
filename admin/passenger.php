@@ -88,6 +88,7 @@ admin_header($p['name'], 'passengers');
             <dl class="facts">
                 <div><dt>Phone</dt><dd><?= e($p['phone']) ?></dd></div>
                 <div><dt>Email</dt><dd class="wrap"><?= e($p['email']) ?></dd></div>
+                <div><dt>IC number</dt><dd class="mono"><?= e($p['ic_no'] ?: '—') ?></dd></div>
                 <div><dt>State</dt><dd><?= e(state_label($p['state'])) ?></dd></div>
                 <div><dt>Rating from drivers</dt><dd><?= rating_average($p['rating']) ?> <a class="link small" href="<?= e(url('admin/reviews.php?about=passenger&q=' . rawurlencode($p['email']))) ?>">Reviews</a></dd></div>
                 <div><dt>Date of birth</dt><dd><?= $p['date_of_birth'] ? e(fmt_datetime($p['date_of_birth'], 'd M Y')) . ' <span class="muted">(' . $age . ')</span>' : '—' ?></dd></div>

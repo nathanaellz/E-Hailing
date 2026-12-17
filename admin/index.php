@@ -15,6 +15,8 @@ $kpi = $pdo->query("
       SUM(DATE(requested_at) = CURDATE() - INTERVAL 1 DAY)                                 AS rides_yday,
       COALESCE(SUM(CASE WHEN status='completed' AND DATE(completed_at) = CURDATE() THEN fare END), 0)                    AS rev_today,
       COALESCE(SUM(CASE WHEN status='completed' AND DATE(completed_at) = CURDATE() - INTERVAL 1 DAY THEN fare END), 0)   AS rev_yday,
+      COALESCE(SUM(CASE WHEN status='completed' AND DATE(completed_at) = CURDATE() THEN commission END), 0)                  AS com_today,
+      COALESCE(SUM(CASE WHEN status='completed' AND DATE(completed_at) = CURDATE() - INTERVAL 1 DAY THEN commission END), 0) AS com_yday,
       SUM(status IN ('requested','accepted','ongoing'))                                    AS live_now,
       SUM(status = 'requested')                                                            AS waiting
     FROM rides
@@ -122,11 +124,16 @@ $topDrivers = $pdo->query("
 admin_header('Dashboard', 'dashboard');
 ?>
 
-<section class="kpis">
+<section class="kpis kpis-5">
     <article class="kpi">
-        <div class="kpi-top"><span class="kpi-label">Revenue today</span><span class="kpi-icon"><?= icon('money') ?></span></div>
+        <div class="kpi-top"><span class="kpi-label">Total fares today</span><span class="kpi-icon"><?= icon('money') ?></span></div>
         <div class="kpi-value"><?= e(money($kpi['rev_today'])) ?></div>
         <?= delta((float)$kpi['rev_today'], (float)$kpi['rev_yday']) ?>
+    </article>
+    <article class="kpi">
+        <div class="kpi-top"><span class="kpi-label">Commission today</span><span class="kpi-icon"><?= icon('wallet') ?></span></div>
+        <div class="kpi-value"><?= e(money($kpi['com_today'])) ?></div>
+        <?= delta((float)$kpi['com_today'], (float)$kpi['com_yday']) ?>
     </article>
     <article class="kpi">
         <div class="kpi-top"><span class="kpi-label">Rides today</span><span class="kpi-icon"><?= icon('rides') ?></span></div>
@@ -167,18 +174,18 @@ admin_header('Dashboard', 'dashboard');
                 <h2 data-chart-title>Rides per day</h2>
                 <p class="muted" data-chart-sub
                    data-rides="<?= $rides14 ?> rides in the last 14 days"
-                   data-revenue="<?= e(money($rev14)) ?> earned in the last 14 days"><?= $rides14 ?> rides in the last 14 days</p>
+                   data-revenue="<?= e(money($rev14)) ?> in fares in the last 14 days"><?= $rides14 ?> rides in the last 14 days</p>
             </div>
             <div class="segmented" role="tablist" aria-label="Chart metric">
                 <button role="tab" aria-selected="true" data-show="rides">Rides</button>
-                <button role="tab" aria-selected="false" data-show="revenue">Revenue</button>
+                <button role="tab" aria-selected="false" data-show="revenue">Fares</button>
             </div>
         </header>
         <div class="chart-wrap" data-chart="rides">
             <?= bar_chart($ridesSeries, fn($v) => number_format($v) . ' rides', 'Rides per day, last 14 days', fn($v) => number_format($v)) ?>
         </div>
         <div class="chart-wrap" data-chart="revenue" hidden>
-            <?= bar_chart($revSeries, fn($v) => money($v), 'Revenue per day, last 14 days', fn($v) => number_format($v)) ?>
+            <?= bar_chart($revSeries, fn($v) => money($v), 'Fares per day, last 14 days', fn($v) => number_format($v)) ?>
         </div>
         <div class="tooltip" role="tooltip" hidden></div>
     </article>
