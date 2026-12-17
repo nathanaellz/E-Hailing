@@ -34,7 +34,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /* ----- Personal details + emergency contact ----- */
     if ($form === 'details') {
-        [$clean, $errors] = validate_passenger_input($_POST, PASSENGER_PROFILE_FIELDS, (int)$p['id']);
+        $fields = PASSENGER_PROFILE_FIELDS;
+        if (!$p['ic_no'] && trim((string)($_POST['ic_no'] ?? '')) !== '') array_unshift($fields, 'ic_no');   // can be added once
+        [$clean, $errors] = validate_passenger_input($_POST, $fields, (int)$p['id']);
         $v = array_merge($v, $clean);
 
         // Changing the sign-in email needs the current password.
@@ -69,6 +71,13 @@ passenger_header('Settings', 'settings');
             <legend>Personal details</legend>
             <div class="form-grid">
                 <?= form_field('name', 'Full name', $v['name'], $errors, ['required' => true, 'autocomplete' => 'name', 'class' => 'span-2']) ?>
+                <?php if ($p['ic_no']): ?>
+                    <label class="field span-2"><span>IC number (MyKad)</span>
+                        <input type="text" value="<?= e(mask_ic($p['ic_no'])) ?>" disabled>
+                        <small class="field-help">Need to change it? Contact Crab Support.</small></label>
+                <?php else: ?>
+                    <?= form_field('ic_no', 'IC number (MyKad)', $v['ic_no'], $errors, ['placeholder' => '900101-12-5678', 'class' => 'span-2', 'help' => 'Drivers never see it. Check it carefully: you can only add it once.', 'attrs' => 'inputmode="numeric" maxlength="14"']) ?>
+                <?php endif; ?>
                 <?= form_field('email', 'Email (used to sign in)', $v['email'], $errors, ['type' => 'email', 'required' => true, 'autocomplete' => 'email']) ?>
                 <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true, 'autocomplete' => 'tel', 'help' => 'Drivers call this number if they can\'t find you.']) ?>
                 <?= form_field('state', 'State', $v['state'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose your state…'] + state_options(), 'autocomplete' => 'address-level1', 'help' => 'Where you live — the booking map opens here.']) ?>

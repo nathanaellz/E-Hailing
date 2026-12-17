@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/../includes/passenger_auth.php';
 require __DIR__ . '/../includes/passenger_layout.php';
+require_once __DIR__ . '/../includes/booking.php';   // cancellation reasons
 $p = require_passenger();
 
 /* ---------- Rate a trip (also updates the driver's overall rating) ---------- */
@@ -63,6 +64,7 @@ passenger_header('My rides', 'rides');
                 <li><span class="dot start"></span><div><?= e($r['pickup_address']) ?></div></li>
                 <li><span class="dot end"></span><div><?= e($r['dropoff_address']) ?></div></li>
             </ol>
+            <?php if ($why = cancel_reason_text($r)): ?><p class="small muted cancel-why">You cancelled: <?= e($why) ?></p><?php endif; ?>
             <footer class="ride-card-foot">
                 <?= driver_chip($r) ?>
                 <div class="ride-card-actions">

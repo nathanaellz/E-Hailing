@@ -19,7 +19,9 @@ $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
-    [$clean, $errors] = validate_passenger_input($_POST, PASSENGER_PROFILE_FIELDS, $id);
+    $fields = PASSENGER_PROFILE_FIELDS;
+    if ($p['ic_no'] || trim((string)($_POST['ic_no'] ?? '')) !== '') array_unshift($fields, 'ic_no');   // older accounts may not have one
+    [$clean, $errors] = validate_passenger_input($_POST, $fields, $id);
     $v = array_merge($v, $clean);
 
     [$photo, $photoErr] = store_image_upload($_FILES['photo'] ?? [], 'passengers');
@@ -59,6 +61,7 @@ admin_header('Edit ' . $p['name'], 'passengers');
             <legend>Personal details</legend>
             <div class="form-grid">
                 <?= form_field('name', 'Full name', $v['name'], $errors, ['required' => true, 'class' => 'span-2']) ?>
+                <?= form_field('ic_no', 'IC number (MyKad)', $v['ic_no'], $errors, ['placeholder' => '900101-12-5678', 'class' => 'span-2', 'attrs' => 'inputmode="numeric" maxlength="14"']) ?>
                 <?= form_field('email', 'Email', $v['email'], $errors, ['type' => 'email', 'required' => true]) ?>
                 <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true]) ?>
                 <?= form_field('state', 'State', $v['state'] ?? '', $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose your state…'] + state_options()]) ?>

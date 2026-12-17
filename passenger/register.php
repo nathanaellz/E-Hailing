@@ -4,12 +4,13 @@
  */
 require __DIR__ . '/../includes/passenger_auth.php';
 require __DIR__ . '/../includes/ui.php';
+require __DIR__ . '/../includes/recovery_code.php';
 
 if (current_passenger()) {
     redirect('passenger/index.php');
 }
 
-$fields = ['name', 'email', 'phone', 'state'];
+$fields = ['name', 'ic_no', 'email', 'phone', 'state'];
 $v = array_fill_keys($fields, '');
 $errors = [];
 
@@ -24,13 +25,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         try {
-            db()->prepare('INSERT INTO passengers (name, email, phone, state, password_hash) VALUES (?, ?, ?, ?, ?)')
-                ->execute([$clean['name'], $clean['email'], $clean['phone'], $clean['state'], password_hash($_POST['password'], PASSWORD_DEFAULT)]);
+            // The date of birth comes from the IC number
+            db()->prepare('INSERT INTO passengers (name, ic_no, date_of_birth, email, phone, state, password_hash) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$clean['name'], $clean['ic_no'], ic_birth_date($clean['ic_no']), $clean['email'], $clean['phone'], $clean['state'], password_hash($_POST['password'], PASSWORD_DEFAULT)]);
+            $newId = (int)db()->lastInsertId();
             login_passenger($clean['email'], $_POST['password']);
-            flash('success', 'Welcome to Crab, ' . strtok($clean['name'], ' ') . '! Add your Home and Work places to book faster.');
-            redirect('passenger/index.php');
+            recovery_code_show('passenger', $newId, 'passenger/index.php', 'Welcome to Crab, ' . strtok($clean['name'], ' ') . '! Add your Home and Work places to book faster.');
         } catch (PDOException $e) {
-            if ($e->getCode() === '23000') $errors['email'] = 'This email was just registered. Try signing in instead.';
+            if ($e->getCode() === '23000' && str_contains($e->getMessage(), 'uq_passengers_ic')) $errors['ic_no'] = 'This IC number is already registered to another account.';
+            elseif ($e->getCode() === '23000') $errors['email'] = 'This email was just registered. Try signing in instead.';
             else throw $e;
         }
     }
@@ -74,7 +77,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
             <?= csrf_field() ?>
 
-            <?= form_field('name', 'Full name', $v['name'], $errors, ['required' => true, 'autocomplete' => 'name']) ?>
+            <?= form_field('name', 'Full name', $v['name'], $errors, ['required' => true, 'autocomplete' => 'name', 'help' => 'As shown on your IC']) ?>
+            <?= form_field('ic_no', 'IC number (MyKad)', $v['ic_no'], $errors, ['required' => true, 'placeholder' => '900101-12-5678', 'help' => 'To confirm who you are. Drivers never see it.', 'attrs' => 'inputmode="numeric" maxlength="14"']) ?>
             <?= form_field('email', 'Email', $v['email'], $errors, ['type' => 'email', 'required' => true, 'autocomplete' => 'email']) ?>
             <?= form_field('phone', 'Mobile number', $v['phone'], $errors, ['type' => 'tel', 'required' => true, 'placeholder' => '012-3456789', 'autocomplete' => 'tel', 'help' => 'Your driver will call this number if they can\'t find you.']) ?>
             <?= form_field('state', 'State', $v['state'], $errors, ['type' => 'select', 'required' => true, 'options' => ['' => 'Choose your state…'] + state_options(), 'autocomplete' => 'address-level1', 'help' => 'Where you live. You can book rides anywhere in Malaysia.']) ?>
@@ -83,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <label class="check<?= isset($errors['agree']) ? ' has-error' : '' ?>">
                 <input type="checkbox" name="agree" value="1"<?= !empty($_POST['agree']) ? ' checked' : '' ?>>
-                <span>I agree to Crab's terms of use and privacy policy.</span>
+                <span>I agree to Crab's <a class="link" href="<?= e(url('terms.php')) ?>" target="_blank" rel="noopener">terms of use</a> and <a class="link" href="<?= e(url('terms.php#privacy')) ?>" target="_blank" rel="noopener">privacy policy</a>.</span>
             </label>
             <?php if (isset($errors['agree'])): ?><small class="field-error"><?= e($errors['agree']) ?></small><?php endif; ?>
 

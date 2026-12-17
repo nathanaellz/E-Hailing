@@ -39,6 +39,14 @@ function validate_passenger_input(array $input, array $fields, ?int $passengerId
                 if ($err = validate_person_name($v)) $errors[$f] = $err;
                 break;
 
+            case 'ic_no':
+                $n = normalize_ic($v);
+                $born = $n ? ic_birth_date($n) : null;
+                if (!$born) $errors[$f] = 'Enter your 12-digit MyKad number, e.g. 900101-12-5678.';
+                elseif ($born > date('Y-m-d', strtotime('-' . MIN_PASSENGER_AGE . ' years'))) $errors[$f] = 'You must be at least ' . MIN_PASSENGER_AGE . ' years old to use Crab.';
+                else $v = $n;
+                break;
+
             case 'email':
                 $v = strtolower($v);
                 if (!filter_var($v, FILTER_VALIDATE_EMAIL) || strlen($v) > 150) $errors[$f] = 'Enter a valid email address.';
@@ -92,7 +100,26 @@ function validate_passenger_input(array $input, array $fields, ?int $passengerId
         $s->execute([$clean['email'], $passengerId ?? 0]);
         if ($s->fetch()) $errors['email'] = 'This email is already registered to another account.';
     }
+    if (isset($clean['ic_no']) && !isset($errors['ic_no'])) {   // one account per person
+        $s = db()->prepare('SELECT 1 FROM passengers WHERE ic_no = ? AND id <> ?');
+        $s->execute([$clean['ic_no'], $passengerId ?? 0]);
+        if ($s->fetch()) $errors['ic_no'] = 'This IC number is already registered to another account.';
+    }
+    // The date of birth must match the IC (the one just entered, or the one already on the account)
+    if (!empty($clean['date_of_birth']) && !isset($errors['date_of_birth']) && !isset($errors['ic_no'])) {
+        $ic = $clean['ic_no'] ?? ($passengerId ? (find_passenger($passengerId)['ic_no'] ?? null) : null);
+        $born = ic_birth_date($ic);
+        if ($born && substr($born, 2) !== substr($clean['date_of_birth'], 2)) {
+            $errors['date_of_birth'] = 'This doesn\'t match your IC number, which says you were born on ' . date('j M Y', strtotime($born)) . '.';
+        }
+    }
     return [$clean, $errors];
+}
+
+/** "••••••-••-5678": an IC number with only the last 4 digits readable. */
+function mask_ic(?string $ic): string
+{
+    return $ic ? '••••••-••-' . substr($ic, -4) : '—';
 }
 
 function find_passenger(int $id): ?array
@@ -105,7 +132,7 @@ function find_passenger(int $id): ?array
 /** Update whitelisted passenger columns (safe to call with validated form data). */
 function update_passenger(int $id, array $values): void
 {
-    $allowed = array_merge(PASSENGER_PROFILE_FIELDS, ['profile_photo']);
+    $allowed = array_merge(PASSENGER_PROFILE_FIELDS, ['profile_photo', 'ic_no']);
     $values = array_intersect_key($values, array_flip($allowed));
     if (!$values) return;
     $sets = implode(', ', array_map(fn($c) => "`$c` = ?", array_keys($values)));

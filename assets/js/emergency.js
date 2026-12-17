@@ -4,7 +4,7 @@
  *   1. asks to confirm, calling automatically after a 3-second countdown (Cancel stops it);
  *   2. tells the server (passenger|driver/emergency.php) — the first call "sends help" with a
  *      made-up arrival time, and the other person on the trip is alerted;
- *   3. plays a pretend phone call to 911: ringing, then an operator who says help is on the way
+ *   3. plays a pretend phone call to 999: ringing, then an operator who says help is on the way
  *      (spoken aloud with the browser's text-to-speech when sound is on, and written out);
  *   4. shows whether help is on the way (with a countdown) or has arrived — in the pop-up, in a
  *      banner on the trip card, and on the road drawing (an ambulance drives up behind the car).
@@ -25,7 +25,7 @@
         ride: parseInt(root.getAttribute('data-sos-ride'), 10),
         viewer: root.getAttribute('data-sos-viewer'),          // 'passenger' | 'driver'
         other: root.getAttribute('data-sos-other'),            // 'Your driver' | 'Your passenger'
-        number: root.getAttribute('data-sos-number'),          // '911'
+        number: root.getAttribute('data-sos-number'),          // '999'
         endedAtLoad: root.hasAttribute('data-sos-ended')       // the page was loaded after the SOS ended the trip
     };
     // Pressing SOS ends the trip (no charge). Once the pop-up is closed the page reloads to show the ended trip.

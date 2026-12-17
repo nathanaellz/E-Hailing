@@ -119,7 +119,7 @@ driver_header($trip ? 'Current trip' : 'Ride requests', 'trips');
             <dl class="facts one-col">
                 <div><dt>Payment</dt><dd><?= e(PAYMENT_LABELS[$trip['payment_method']]) ?>
                     <small class="muted block"><?= $trip['payment_method'] === 'cash' ? 'Collect ' . e(money($collect)) . ' cash from the passenger at the end.' : 'Charged automatically when you complete the trip — no cash needed.' ?></small></dd></div>
-                <div><dt>Distance</dt><dd><?= e(number_format((float)$trip['distance_km'], 1)) ?> km · about <?= trip_minutes((float)$trip['distance_km']) ?> min</dd></div>
+                <div><dt>Distance</dt><dd><?= e(number_format((float)$trip['distance_km'], 1)) ?> km · about <?= e(trip_time((float)$trip['distance_km'])) ?></dd></div>
             </dl>
         </article>
     </section>

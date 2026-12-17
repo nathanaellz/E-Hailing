@@ -1,11 +1,15 @@
 <?php
 require __DIR__ . '/../includes/passenger_auth.php';
 require __DIR__ . '/../includes/passenger_layout.php';
+require __DIR__ . '/../includes/recovery_code.php';
 $p = require_passenger();
 
 $errors = [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'recovery') {
+    verify_csrf();
+    $errors['recovery_password'] = recovery_code_settings_post('passenger', $p);
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $s = db()->prepare('SELECT password_hash FROM passengers WHERE id = ?');
     $s->execute([$p['id']]);
@@ -45,6 +49,7 @@ passenger_header('Settings', 'settings');
         </div>
         <div class="form-actions"><button class="btn btn-primary">Change password</button></div>
     </form>
+    <?= recovery_code_settings_card($p, $errors) ?>
 </section>
 
 <?php passenger_footer(); ?>

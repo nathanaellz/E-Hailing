@@ -2073,3 +2073,52 @@ form .chat-topic:active { transform: scale(.98); }
 .person-mini:hover span { color: var(--brand-ink); }
 .review-arrow { color: var(--muted); display: inline-flex; }
 @media (max-width: 640px) { .review-date { margin-left: 0; width: 100%; } }
+
+/* Dashboard with five figures */
+.kpis-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1180px) {
+    .kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpis-5 .kpi:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) { .kpis-5 { grid-template-columns: minmax(0, 1fr); } }
+
+/* Cancel trip: opens to ask why */
+.cancel-box { margin-top: 20px; }
+.cancel-box summary { list-style: none; cursor: pointer; }
+.cancel-box summary::-webkit-details-marker { display: none; }
+.cancel-box[open] summary { margin-bottom: 14px; }
+.cancel-form { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; max-width: 460px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
+.cancel-form fieldset { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; border: 0; }
+.cancel-form legend { margin-bottom: 10px; padding: 0; font-weight: 650; }
+.cancel-form .field { width: 100%; }
+.cancel-form p { margin: 0; }
+.cancel-why { overflow-wrap: anywhere; }
+
+/* Terms of use & privacy policy (terms.php) */
+.legal { max-width: 800px; padding-top: 44px; padding-bottom: 64px; }
+.legal h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 38px); letter-spacing: -.025em; }
+.legal h2 { margin: 44px 0 12px; font-size: 24px; scroll-margin-top: 84px; }
+.legal h3 { margin: 22px 0 6px; }
+.legal p { margin: 0 0 12px; }
+.legal ul { margin: 0 0 12px; padding-left: 22px; line-height: 1.65; }
+.legal li { margin-bottom: 5px; }
+.legal-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; }
+
+/* =============================================================
+   Recovery code — forgot-password.php, Settings > Password, {passenger,driver}/recovery-code.php
+   ============================================================= */
+.recovery-box {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    padding: 14px 16px; border: 2px dashed var(--brand-line); border-radius: 12px; background: var(--brand-soft);
+}
+.recovery-box code { font: 700 21px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .05em; color: var(--brand-ink); white-space: nowrap; }
+.recovery-tips { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-2); display: grid; gap: 5px; }
+.reset-form .recovery-tips { margin-top: 0; }
+.recovery-input { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; text-transform: uppercase; letter-spacing: .06em; }
+.recovery-input::placeholder { opacity: .55; }
+.recovery-alt {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    padding-top: 14px; border-top: 1px solid var(--line);
+}
+.recovery-alt small { display: block; margin-top: 2px; }
+.recovery-status { margin: 0 0 14px; }

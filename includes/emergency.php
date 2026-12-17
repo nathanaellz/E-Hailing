@@ -4,7 +4,7 @@
  *
  * !! SIMULATION ONLY !!  Nothing here contacts a real emergency service. Pressing the
  * button plays a pretend call to EMERGENCY_NUMBER and shows a made-up "help is on the way"
- * countdown, so the feature can be demonstrated. (Malaysia's real number is 999.)
+ * countdown, so the feature can be demonstrated.
  *
  * How it works:
  *  - Only on a live trip with a driver (accepted = driver heading to pick-up, ongoing = on the trip).
@@ -22,7 +22,7 @@
  *  - The pretend call itself (ringing, operator lines, countdown) is in assets/js/emergency.js.
  */
 
-const EMERGENCY_NUMBER = '911';
+const EMERGENCY_NUMBER = '999';   // Malaysia's emergency number (the call is still only a simulation)
 const EMERGENCY_HELP_MIN_SECONDS = 30;   // fake arrival time is picked between these two
 const EMERGENCY_HELP_MAX_SECONDS = 60;   // (short, so the arrival can be seen in a demo)
 const EMERGENCY_SHOW_MINUTES = 30;       // an ended emergency trip stays on the trip pages this long
@@ -233,7 +233,7 @@ function emergency_dialog(array $ride): string
         .     '<button type="button" class="btn btn-ghost sos-sound" data-sos-sound aria-pressed="true">' . icon('volume', 16) . icon('volume-off', 16) . ' <span data-sos-sound-label>Sound on</span></button>'
         .     '<button type="button" class="btn btn-outline" data-sos-close>Close</button>'
         .   '</div>'
-        .   '<p class="sos-note">' . icon('alert', 14) . ' <span>Simulation for this project — no real emergency service is contacted. In a real emergency in Malaysia, call <strong>999</strong>.</span></p>'
+        .   '<p class="sos-note">' . icon('alert', 14) . ' <span>Simulation for this project — no real emergency service is contacted. In a real emergency, call <strong>' . $n . '</strong> from your phone.</span></p>'
         . '</div>'
         . '</dialog>';
 }

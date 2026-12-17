@@ -313,6 +313,8 @@ $year = date('Y');
                 <a href="#about">About us</a>
                 <a href="#safety">Safety</a>
                 <a href="#cities">Cities</a>
+                <a href="<?= e(url('terms.php')) ?>">Terms of use</a>
+                <a href="<?= e(url('terms.php#privacy')) ?>">Privacy policy</a>
             </nav>
             <nav aria-label="Get started">
                 <strong>Get started</strong>

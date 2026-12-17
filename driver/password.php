@@ -1,11 +1,15 @@
 <?php
 require __DIR__ . '/../includes/driver_auth.php';
 require __DIR__ . '/../includes/driver_layout.php';
+require __DIR__ . '/../includes/recovery_code.php';
 $d = require_driver();
 
 $errors = [];
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['form'] ?? '') === 'recovery') {
+    verify_csrf();
+    $errors['recovery_password'] = recovery_code_settings_post('driver', $d);
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $s = db()->prepare('SELECT password_hash FROM drivers WHERE id = ?');
     $s->execute([$d['id']]);
@@ -45,6 +49,7 @@ driver_header('Settings', 'settings');
         </div>
         <div class="form-actions"><button class="btn btn-primary">Change password</button></div>
     </form>
+    <?= recovery_code_settings_card($d, $errors) ?>
 </section>
 
 <?php driver_footer(); ?>

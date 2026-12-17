@@ -158,8 +158,22 @@ function trip_fare(string $type, float $km): array
     return ['base' => $f['base'], 'per_km' => $f['per_km'], 'distance' => $distanceCharge, 'total' => round($f['base'] + $distanceCharge, 2)];
 }
 
-/** Rough trip time in minutes (city traffic). */
+/**
+ * Rough trip time in minutes. Short trips crawl through town (~24 km/h); the longer the trip, the more of
+ * it is on main roads (~50 km/h) and highways (~90 km/h). Same formula as tripMinutes() in assets/js/booking.js.
+ */
 function trip_minutes(float $km): int
 {
-    return (int)round($km * 2.5 + 5);
+    $city = min($km, 10);
+    $main = max(0, min($km, 30) - 10);
+    $highway = max(0, $km - 30);
+    return (int)round(5 + $city * 2.5 + $main * 1.2 + $highway * 0.65);
+}
+
+/** Trip time for display: "18 min", "3 h 2 min". */
+function trip_time(float $km): string
+{
+    $m = trip_minutes($km);
+    if ($m < 60) return $m . ' min';
+    return intdiv($m, 60) . ' h' . ($m % 60 ? ' ' . ($m % 60) . ' min' : '');
 }

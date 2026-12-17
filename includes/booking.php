@@ -16,6 +16,33 @@ require_once __DIR__ . '/commission.php';
 
 const REQUEST_TIMEOUT_MINUTES = 10;   // unaccepted requests are cancelled after this
 const PICKUP_NOTE_MAX = 120;
+const CANCEL_NOTE_MAX = 150;
+
+/** Why a passenger cancels (rides.cancel_reason => label). The ones in CANCEL_REASONS_DRIVER need a driver on the trip. */
+const CANCEL_REASONS = [
+    'changed_plans'  => 'My plans changed',
+    'wait_too_long'  => 'The wait is too long',
+    'wrong_details'  => 'Wrong pick-up, destination or ride type',
+    'driver_not_coming' => 'My driver isn\'t coming to the pick-up point',
+    'driver_asked'   => 'My driver asked me to cancel',
+    'other_transport' => 'I found another way to travel',
+    'other'          => 'Something else',
+];
+const CANCEL_REASONS_DRIVER = ['driver_not_coming', 'driver_asked'];
+
+/** The reasons to offer for a trip. */
+function cancel_reasons_for(bool $hasDriver): array
+{
+    return $hasDriver ? CANCEL_REASONS : array_diff_key(CANCEL_REASONS, array_flip(CANCEL_REASONS_DRIVER));
+}
+
+/** "My plans changed — exam moved" for a cancelled ride, or '' if no reason was given. */
+function cancel_reason_text(array $ride): string
+{
+    $label = CANCEL_REASONS[$ride['cancel_reason'] ?? ''] ?? '';
+    if ($label === '') return '';
+    return $label . (($ride['cancel_note'] ?? '') !== '' && $ride['cancel_note'] !== null ? ' — “' . $ride['cancel_note'] . '”' : '');
+}
 
 /** Cancel requests nobody accepted in time (nothing is charged). Cheap to call on every page load. */
 function booking_expire_stale(): void
@@ -170,14 +197,19 @@ function trip_route_problem(array $from, array $to): ?string
     return null;
 }
 
-/** Passenger cancels before pick-up (requested or accepted). */
-function booking_cancel_by_passenger(int $passengerId, int $rideId): bool
+/** Passenger cancels before pick-up (requested or accepted), with a reason. Returns [ok, message]. */
+function booking_cancel_by_passenger(int $passengerId, int $rideId, string $reason, string $note = ''): array
 {
-    $s = db()->prepare("UPDATE rides SET status = 'cancelled', cancelled_at = NOW(), cancelled_by = 'passenger'
+    if (!isset(CANCEL_REASONS[$reason])) return [false, 'Choose a reason to cancel your trip.'];
+    $note = trim(preg_replace('/\s+/u', ' ', $note) ?? '');
+    if (mb_strlen($note) > CANCEL_NOTE_MAX) return [false, 'Keep the details under ' . CANCEL_NOTE_MAX . ' characters.'];
+
+    $s = db()->prepare("UPDATE rides SET status = 'cancelled', cancelled_at = NOW(), cancelled_by = 'passenger', cancel_reason = ?, cancel_note = ?
                         WHERE id = ? AND passenger_id = ? AND status IN ('requested','accepted')");
-    $s->execute([$rideId, $passengerId]);
-    if ($s->rowCount()) payment_cancel($rideId);
-    return $s->rowCount() > 0;
+    $s->execute([$reason, $note === '' ? null : $note, $rideId, $passengerId]);
+    if (!$s->rowCount()) return [false, 'This trip can\'t be cancelled any more — it has already started or ended.'];
+    payment_cancel($rideId);
+    return [true, 'Trip cancelled. You have not been charged. Thanks for telling us why.'];
 }
 
 /* ---------------------------------------------------------------------------
